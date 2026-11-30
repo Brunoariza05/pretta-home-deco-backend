@@ -63,6 +63,7 @@ app.use('/api/productos', require('./routes/productos'));
 app.use('/api/ventas', require('./routes/ventas'));
 app.use('/api/datos', require('./routes/datos'));
 app.use('/api/recuperacion', require('./routes/recuperacion'));
+app.use('/api/objetivos', require('./routes/objetivos'));
 
 // middleware para el manejo centralizado de errores
 app.use((err, req, res, next) => {

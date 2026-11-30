@@ -1,26 +1,31 @@
+// ============================================================
+// CONFIGURACIÓN Y ESTADO GENERAL
+// ============================================================
 const CONFIG = { API_URL: (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:3000' : '') + '/api' };
-const UMBRAL_STOCK_BAJO = 5; 
+const UMBRAL_STOCK_BAJO = 5; // de 1 a 5 unidades se considera "por agotarse"
 
 let token = localStorage.getItem('pretta_token') || null;
 let productosCache = [];
 let ventasCache = [];
 let idVentaEditando = null;
 let datosCache = null;
-let productoEditandoId = null; 
+let productoEditandoId = null; // producto abierto en el modal (null = producto nuevo)
 const MAX_IMAGENES_PRODUCTO = 5;
 
-// muestra u oculta una ventana emergente (modal) alternando clases de visibilidad
+// ============================================================
+// AYUDANTES: modales, fetch autenticado y avisos
+// ============================================================
 function toggleModal(idModal, idFondo, mostrar) {
   document.getElementById(idModal)?.classList.toggle('visible', mostrar);
   document.getElementById(idFondo)?.classList.toggle('visible', mostrar);
 }
 
-// arma la cabecera de autenticación HTTP usando el token guardado
 function authHeaders() {
   return { Authorization: `Bearer ${token}` };
 }
 
-// realiza peticiones http protegidas enviando el token y manejando el vencimiento de sesión (401)
+// fetch con el token puesto, que maneja sesión vencida y errores de la API en un solo lugar.
+// Ante un 401 cierra la sesión y tira un error especial '401' para no mostrar doble aviso.
 async function fetchProtegido(url, opciones = {}) {
   const res = await fetch(url, { ...opciones, headers: { ...authHeaders(), ...(opciones.headers || {}) } });
 
@@ -35,7 +40,7 @@ async function fetchProtegido(url, opciones = {}) {
   return data;
 }
 
-// muestra un cartel flotante de aviso en la pantalla con un texto y tipo específico
+// tipo: 'ok' (por defecto) o 'error' (cartelito rojo, dura un poco más para poder leerlo)
 function mostrarAviso(texto, tipo = 'ok') {
   const aviso = document.querySelector('[data-aviso]');
   if (!aviso) return;
@@ -46,12 +51,14 @@ function mostrarAviso(texto, tipo = 'ok') {
   mostrarAviso._temporizador = setTimeout(() => aviso.classList.remove('visible'), tipo === 'error' ? 4200 : 2600);
 }
 
-// muestra un aviso de error en pantalla si el código de estado no es 401
+// Reporta un error de fetchProtegido, salvo que ya se haya avisado como sesión vencida (401)
 function avisarError(err) {
   if (err.message !== '401') mostrarAviso(err.message, 'error');
 }
 
-// inicializa los eventos de la interfaz del panel de administración al cargar el documento
+// ============================================================
+// INICIALIZACIÓN
+// ============================================================
 document.addEventListener('DOMContentLoaded', () => {
   token ? mostrarDashboard() : mostrarLogin();
 
@@ -75,6 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('fondoModalConfig')?.addEventListener('click', cerrarModalConfig);
   document.getElementById('cfgImagen')?.addEventListener('change', previsualizarImagenConfig);
 
+  // Fotos del producto: validar cantidad al elegir archivos, y check / tachito de cada miniatura
   document.getElementById('prodImagenes')?.addEventListener('change', validarCantidadImagenes);
   const contMiniaturas = document.getElementById('prodImagenesExistentes');
   contMiniaturas?.addEventListener('change', (ev) => {
@@ -99,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   ['filtroFechaDesde', 'filtroFechaHasta'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => { marcarChipRango(null); renderizarVentas(); }));
   document.getElementById('filtroOrden')?.addEventListener('change', renderizarVentas);
+  configurarObjetivoYReportes();
   document.getElementById('chipsRango')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-rango]'); if (b) aplicarRango(b.dataset.rango); });
   document.getElementById('btnLimpiarFiltros')?.addEventListener('click', limpiarFiltrosVentas);
   document.getElementById('chipsTop')?.addEventListener('click', (ev) => { const b = ev.target.closest('[data-top]'); if (b) { periodoTop = b.dataset.top; renderizarResumen(); } });
@@ -119,7 +128,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// procesa las credenciales de inicio de sesión y guarda el token si son correctas
+// ============================================================
+// AUTENTICACIÓN
+// ============================================================
 async function manejarLogin(ev) {
   ev.preventDefault();
   if (!validarFormulario(ev.target)) return;
@@ -144,20 +155,17 @@ async function manejarLogin(ev) {
   }
 }
 
-// cierra la sesión actual borrando el token y mostrando el formulario de login
 function cerrarSesion() {
   token = null;
   localStorage.removeItem('pretta_token');
   mostrarLogin();
 }
 
-// oculta el panel y muestra la pantalla de inicio de sesión
 function mostrarLogin() {
   document.getElementById('seccionLogin').style.display = 'flex';
   document.getElementById('seccionDashboard').style.display = 'none';
 }
 
-// oculta el login y muestra el panel principal de administración cargando los datos
 function mostrarDashboard() {
   document.getElementById('seccionLogin').style.display = 'none';
   document.getElementById('seccionDashboard').style.display = 'block';
@@ -165,9 +173,12 @@ function mostrarDashboard() {
   cargarProductosAdmin();
   cargarVentasAdmin();
   cargarConfiguracionAdmin();
+  cargarObjetivoActual();
 }
 
-// trae la lista completa de productos desde el servidor para gestionarlos en el panel
+// ============================================================
+// PRODUCTOS
+// ============================================================
 async function cargarProductosAdmin() {
   try {
     productosCache = await fetchProtegido(`${CONFIG.API_URL}/productos/admin/todos`);
@@ -181,7 +192,6 @@ async function cargarProductosAdmin() {
   }
 }
 
-// dibuja la tabla de productos en el panel con sus respectivos estados y botones de acción
 function renderizarProductos() {
   const tbody = document.getElementById('tablaProductosBody');
   if (productosCache.length === 0) {
@@ -221,7 +231,6 @@ function renderizarProductos() {
   }).join('');
 }
 
-// cambia la visibilidad pública de un producto (activo / oculto en la tienda)
 async function toggleVisibilidad(id, activar) {
   try {
     await fetchProtegido(`${CONFIG.API_URL}/productos/${id}`, {
@@ -236,7 +245,7 @@ async function toggleVisibilidad(id, activar) {
   }
 }
 
-// devuelve la url de la imagen principal del producto o la primera disponible
+// Devuelve la foto que se ve primero en la tienda: la marcada como principal, o la primera.
 function urlImagenPrincipal(p) {
   const imgs = p.imagenes || [];
   const img = imgs.find((i) => typeof i !== 'string' && i.principal) || imgs[0];
@@ -244,7 +253,6 @@ function urlImagenPrincipal(p) {
   return p.imagenUrl || 'placeholder.svg';
 }
 
-// abre el modal para crear o editar un producto cargando sus datos si corresponde
 function abrirModalProducto(prod = null) {
   document.getElementById('formProducto').reset();
   document.getElementById('prodId').value = '';
@@ -267,7 +275,6 @@ function abrirModalProducto(prod = null) {
   toggleModal('modalProducto', 'fondoModalProducto', true);
 }
 
-// cierra el modal de productos y limpia las variables auxiliares
 function cerrarModalProducto() {
   toggleModal('modalProducto', 'fondoModalProducto', false);
   productoEditandoId = null;
@@ -275,13 +282,13 @@ function cerrarModalProducto() {
   renderizarMiniaturasProducto();
 }
 
-let urlsPendientes = []; 
+// ---- Fotos del producto: miniaturas con check (principal) y tachito (borrar) ----
+let urlsPendientes = []; // vistas previas de archivos recién elegidos (hay que liberarlas)
 
 function productoEnModal() {
   return productosCache.find((p) => p._id === productoEditandoId) || null;
 }
 
-// dibuja las miniaturas de las fotos actuales y nuevas de un producto en el modal
 function renderizarMiniaturasProducto() {
   const cont = document.getElementById('prodImagenesExistentes');
   if (!cont) return;
@@ -329,7 +336,8 @@ function renderizarMiniaturasProducto() {
   `;
 }
 
-// valida que la cantidad de imágenes seleccionadas no supere el límite permitido por producto
+// Devuelve true si las fotos guardadas + las recién elegidas no pasan el máximo.
+// Si se pasan: cartelito de error y se vacía la selección (las guardadas no se tocan).
 function validarCantidadImagenes() {
   const input = document.getElementById('prodImagenes');
   const guardadas = productoEnModal()?.imagenes?.length || 0;
@@ -350,7 +358,7 @@ function validarCantidadImagenes() {
   return ok;
 }
 
-// actualiza un producto en el listado guardado en memoria (caché local del panel)
+// Cuando el servidor devuelve el producto actualizado, se reemplaza en el cache y se repinta la tabla
 function reemplazarProductoEnCache(actualizado) {
   const i = productosCache.findIndex((p) => p._id === actualizado._id);
   if (i >= 0) productosCache[i] = actualizado;
@@ -358,7 +366,6 @@ function reemplazarProductoEnCache(actualizado) {
   renderizarResumen();
 }
 
-// marca una de las fotos de un producto como la principal
 async function marcarImagenPrincipal(imagenId) {
   try {
     const actualizado = await fetchProtegido(
@@ -373,7 +380,6 @@ async function marcarImagenPrincipal(imagenId) {
   renderizarMiniaturasProducto();
 }
 
-// borra una foto específica de un producto tras confirmar la acción
 async function borrarImagenProducto(imagenId) {
   if (!confirm('¿Borrar esta foto? Se elimina definitivamente.')) return;
   try {
@@ -389,13 +395,11 @@ async function borrarImagenProducto(imagenId) {
   renderizarMiniaturasProducto();
 }
 
-// busca un producto por su id y abre el modal para editarlo
 function prepararEditarProducto(id) {
   const p = productosCache.find((item) => item._id === id);
   if (p) abrirModalProducto(p);
 }
 
-// guarda un producto nuevo o editado enviando los datos y archivos mediante form data
 async function guardarProducto(ev) {
   ev.preventDefault();
   if (!validarFormulario(ev.target)) return;
@@ -413,6 +417,7 @@ async function guardarProducto(ev) {
   const url = id ? `${CONFIG.API_URL}/productos/${id}` : `${CONFIG.API_URL}/productos`;
 
   try {
+    // Sin 'Content-Type': con FormData lo pone el navegador solo (necesita el boundary)
     await fetchProtegido(url, { method: id ? 'PUT' : 'POST', body: formData });
     mostrarAviso(id ? 'Producto actualizado' : 'Producto registrado');
     cerrarModalProducto();
@@ -422,7 +427,6 @@ async function guardarProducto(ev) {
   }
 }
 
-// elimina un producto de la base de datos de forma permanente
 async function eliminarProducto(id) {
   if (!confirm('¿Estás segura de que querés eliminar permanentemente este producto de la base de datos?')) return;
   try {
@@ -434,7 +438,9 @@ async function eliminarProducto(id) {
   }
 }
 
-// carga el listado de ventas registradas desde el servidor
+// ============================================================
+// VENTAS (SNAPSHOT PATTERN Y FILTROS)
+// ============================================================
 async function cargarVentasAdmin() {
   try {
     ventasCache = await fetchProtegido(`${CONFIG.API_URL}/ventas`);
@@ -448,14 +454,15 @@ async function cargarVentasAdmin() {
   }
 }
 
+// Un solo select ("Filtro por fecha y precio") con 4 opciones excluyentes entre sí,
+// en vez de dos selects separados (uno para fecha, otro para precio).
 const COMPARADORES_ORDEN_VENTA = {
-  fecha_desc: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), 
-  fecha_asc: (a, b) => new Date(a.createdAt) - new Date(b.createdAt), 
-  total_desc: (a, b) => b.total - a.total, 
-  total_asc: (a, b) => a.total - b.total, 
+  fecha_desc: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), // más reciente primero
+  fecha_asc: (a, b) => new Date(a.createdAt) - new Date(b.createdAt), // más antigua primero
+  total_desc: (a, b) => b.total - a.total, // mayor a menor precio
+  total_asc: (a, b) => a.total - b.total, // menor a mayor precio
 };
 
-// filtra y ordena las ventas según los criterios de fecha y orden elegidos
 function obtenerVentasFiltradas() {
   let ventas = [...ventasCache];
 
@@ -466,23 +473,40 @@ function obtenerVentasFiltradas() {
   if (fDesde) ventas = ventas.filter((v) => new Date(v.createdAt) >= new Date(`${fDesde}T00:00:00`));
   if (fHasta) ventas = ventas.filter((v) => new Date(v.createdAt) <= new Date(`${fHasta}T23:59:59.999`));
 
+  // Sin nada elegido, se ordena por fecha más reciente primero (comportamiento por defecto)
   ventas.sort(COMPARADORES_ORDEN_VENTA[orden] || COMPARADORES_ORDEN_VENTA.fecha_desc);
 
   return ventas;
 }
 
-// dibuja la tabla de ventas en el panel con los filtros aplicados
+const LIMITE_VENTAS = 10; // cuántas ventas se muestran de entrada (y cuántas más suma cada "Ver más")
+let ventasVisibles = LIMITE_VENTAS;
+let firmaFiltrosVentas = '';
+
+function actualizarPieVentas(total, mostradas) {
+  const contador = document.getElementById('contadorVentas');
+  const boton = document.getElementById('btnVerMasVentas');
+  if (contador) contador.textContent = total === 0 ? '' : `Mostrando ${mostradas} de ${total} venta${total === 1 ? '' : 's'}`;
+  if (boton) boton.hidden = mostradas >= total;
+}
+
 function renderizarVentas() {
   const tbody = document.getElementById('tablaVentasBody');
   const ventas = obtenerVentasFiltradas();
   actualizarResumenFiltro(ventas);
+
+  // Si cambió un filtro o el orden, se vuelve a mostrar desde las primeras 10
+  const firma = ['filtroFechaDesde', 'filtroFechaHasta', 'filtroOrden'].map((id) => document.getElementById(id).value).join('|');
+  if (firma !== firmaFiltrosVentas) { firmaFiltrosVentas = firma; ventasVisibles = LIMITE_VENTAS; }
+  const visibles = ventas.slice(0, ventasVisibles);
+  actualizarPieVentas(ventas.length, visibles.length);
 
   if (ventas.length === 0) {
     tbody.innerHTML = `<tr><td colspan="5" class="texto-centro">No hay ventas registradas.</td></tr>`;
     return;
   }
 
-  tbody.innerHTML = ventas.map((v, i) => {
+  tbody.innerHTML = visibles.map((v) => {
     const cod = codigoVenta(v);
     const fecha = new Date(v.createdAt).toLocaleString('es-AR');
     const prods = (v.items || []).map((item) => `${item.nombre || 'Producto'} (x${item.cantidad})`).join('<br>');
@@ -504,7 +528,6 @@ function renderizarVentas() {
   }).join('');
 }
 
-// elimina un registro de venta tras confirmar la acción
 async function eliminarVenta(id) {
   if (!confirm('¿Estás segura de que querés eliminar esta venta?')) return;
   try {
@@ -516,7 +539,6 @@ async function eliminarVenta(id) {
   }
 }
 
-// abre el modal para registrar una nueva venta
 function abrirModalVenta() {
   idVentaEditando = null;
   const titulo = document.getElementById('tituloModalVenta') || document.getElementById('modalVentaTitulo');
@@ -527,7 +549,6 @@ function abrirModalVenta() {
   toggleModal('modalVenta', 'fondoModalVenta', true);
 }
 
-// abre el modal para editar una venta existente cargando sus líneas de productos
 function abrirModalEditarVenta(id) {
   const venta = ventasCache.find((v) => v._id === id);
   if (!venta) return;
@@ -542,6 +563,8 @@ function abrirModalEditarVenta(id) {
   (venta.items || []).forEach((item) => {
     const prodId = item.producto?._id || item.producto;
     const precioGuardado = item.precioUnitario !== undefined ? item.precioUnitario : (item.precio || 0);
+    // Se pasa también el nombre histórico: si el producto ya fue eliminado, es la única
+    // forma de mostrar y conservar esa línea (ver agregarLineaVentaConValores).
     agregarLineaVentaConValores(prodId, item.cantidad, precioGuardado, item.nombre);
   });
 
@@ -549,17 +572,18 @@ function abrirModalEditarVenta(id) {
   recalcularTotalVentaModal();
 }
 
-// cierra el modal de ventas
 function cerrarModalVenta() {
   toggleModal('modalVenta', 'fondoModalVenta', false);
 }
 
-// agrega una línea vacía para un producto en el formulario de venta
 function agregarLineaVenta() {
   agregarLineaVentaConValores('', 1, null);
 }
 
-// agrega una línea de venta con valores predefinidos (útil al editar ventas existentes)
+// Arma una línea del formulario de venta.
+// Si idSeleccionado corresponde a un producto que ya NO existe en productosCache (fue
+// eliminado), la línea se muestra de solo lectura con su nombre/precio históricos: se puede
+// cambiar la cantidad o quitarla, pero no reasignarle otro producto (ese dato ya no existe).
 function agregarLineaVentaConValores(idSeleccionado = '', cantidad = 1, precioHistorico = null, nombreHistorico = null) {
   const cont = document.getElementById('lineasVentaContenedor');
   const productoExiste = !idSeleccionado || productosCache.some((p) => p._id === idSeleccionado);
@@ -630,7 +654,6 @@ function agregarLineaVentaConValores(idSeleccionado = '', cantidad = 1, precioHi
   recalcularTotalVentaModal();
 }
 
-// recalcula el monto total de la venta sumando los subtotales de cada línea del modal
 function recalcularTotalVentaModal() {
   let total = 0;
   document.querySelectorAll('.linea-venta-item').forEach((linea) => {
@@ -643,7 +666,9 @@ function recalcularTotalVentaModal() {
   document.getElementById('totalVentaModal').textContent = `$${total.toLocaleString('es-AR')}`;
 }
 
-// lee los ítems seleccionados en el formulario de venta para enviarlos al servidor
+// Lee las líneas del formulario y arma el array "items" que espera el backend.
+// Se manda también "nombre": es lo que permite conservar el dato histórico si el
+// producto de la línea ya fue eliminado (ver routes/ventas.js → procesarItem).
 function leerItemsFormularioVenta() {
   const items = [];
   document.querySelectorAll('.linea-venta-item').forEach((linea) => {
@@ -658,7 +683,6 @@ function leerItemsFormularioVenta() {
   return items;
 }
 
-// guarda una venta nueva o editada enviando los datos a la api
 async function guardarVenta(ev) {
   ev.preventDefault();
   const items = leerItemsFormularioVenta();
@@ -685,18 +709,18 @@ async function guardarVenta(ev) {
   }
 }
 
-// abre el modal para cambiar la contraseña del administrador
+// ============================================================
+// CAMBIAR CONTRASEÑA
+// ============================================================
 function abrirModalPass() {
   document.getElementById('formCambiarPass').reset();
   toggleModal('modalPass', 'fondoModalPass', true);
 }
 
-// cierra el modal de cambio de contraseña
 function cerrarModalPass() {
   toggleModal('modalPass', 'fondoModalPass', false);
 }
 
-// envía la solicitud para actualizar la contraseña del administrador
 async function cambiarPassword(ev) {
   ev.preventDefault();
   if (!validarFormulario(ev.target)) return;
@@ -716,7 +740,9 @@ async function cambiarPassword(ev) {
   }
 }
 
-// genera y descarga un archivo PDF con el reporte de las ventas filtradas
+// ============================================================
+// EXPORTACIÓN A PDF
+// ============================================================
 function exportarPDFVentas() {
   const ventas = obtenerVentasFiltradas();
   if (!ventas.length) {
@@ -763,9 +789,11 @@ function exportarPDFVentas() {
   doc.save(`reporte-ventas-pretta-${Date.now()}.pdf`);
 }
 
-let imagenConfigSeleccionada = null; 
+// ============================================================
+// PÁGINA PRINCIPAL (tabla "datos": título, subtítulo, imágenes, mensajes, redes y WhatsApp)
+// ============================================================
+let imagenConfigSeleccionada = null; // archivo elegido ahora (null = no se toca la imagen actual)
 
-// carga la configuración actual de la página principal desde el servidor
 async function cargarConfiguracionAdmin() {
   try {
     datosCache = await fetchProtegido(`${CONFIG.API_URL}/datos`);
@@ -774,7 +802,6 @@ async function cargarConfiguracionAdmin() {
   }
 }
 
-// abre el modal de configuración de la home y rellena los campos con los datos actuales
 function abrirModalConfig() {
   if (!datosCache) {
     mostrarAviso('Todavía se está cargando la información, probá de nuevo en un segundo');
@@ -799,12 +826,12 @@ function abrirModalConfig() {
   toggleModal('modalConfig', 'fondoModalConfig', true);
 }
 
-// cierra el modal de configuración de la página principal
 function cerrarModalConfig() {
   toggleModal('modalConfig', 'fondoModalConfig', false);
 }
 
-// agrega una línea de mensaje editable en la configuración de la home
+// Agrega una fila de mensaje (título + texto + botón de quitar). Sin límite: se pueden
+// seguir agregando, y en la home se acomodan con scroll horizontal si no entran todos.
 function agregarMensajeConfig(titulo = '', texto = '') {
   const cont = document.getElementById('mensajesConfigContenedor');
   const div = document.createElement('div');
@@ -830,7 +857,6 @@ function agregarMensajeConfig(titulo = '', texto = '') {
   });
 }
 
-// lee los mensajes configurados para la home desde el formulario
 function leerMensajesConfig() {
   return [...document.querySelectorAll('#mensajesConfigContenedor .linea-venta-item')].map((linea) => ({
     titulo: linea.querySelector('.mensaje-cfg-titulo').value.trim(),
@@ -838,7 +864,8 @@ function leerMensajesConfig() {
   }));
 }
 
-// previsualiza la imagen seleccionada para la página principal antes de guardarla
+// Si se elige un archivo, se previsualiza ese (todavía no se subió y va a REEMPLAZAR a la actual).
+// Si no se tocó el input, se ve la imagen que ya está guardada.
 function previsualizarImagenConfig(ev) {
   imagenConfigSeleccionada = ev.target.files[0] || null;
   if (!imagenConfigSeleccionada) {
@@ -850,7 +877,6 @@ function previsualizarImagenConfig(ev) {
   lector.readAsDataURL(imagenConfigSeleccionada);
 }
 
-// muestra la vista previa de la imagen de la home en el modal de configuración
 function mostrarPreviewImagenConfig(url, esNueva = false) {
   const cont = document.getElementById('cfgImagenPreview');
   cont.innerHTML = url
@@ -859,7 +885,6 @@ function mostrarPreviewImagenConfig(url, esNueva = false) {
     : '<p class="texto-sm">Todavía no hay ninguna imagen cargada.</p>';
 }
 
-// guarda los cambios de la configuración de la página principal en el servidor
 async function guardarConfiguracion(ev) {
   ev.preventDefault();
   if (!validarFormulario(ev.target)) return;
@@ -878,6 +903,7 @@ async function guardarConfiguracion(ev) {
   formData.append('facebookUrl', document.getElementById('cfgFacebook').value);
   formData.append('mensajes', JSON.stringify(mensajes));
 
+  // Si no se eligió ninguna imagen nueva, no se manda nada y el backend conserva la actual
   if (imagenConfigSeleccionada) formData.append('imagen', imagenConfigSeleccionada);
 
   try {
@@ -890,7 +916,10 @@ async function guardarConfiguracion(ev) {
   }
 }
 
-// alterna la vista visible dentro del panel de administración (resumen, productos, ventas, ajustes)
+
+// ============================================================
+// NAVEGACIÓN ENTRE PANTALLAS (Resumen · Productos · Ventas)
+// ============================================================
 function mostrarVista(nombre) {
   if (!['resumen', 'productos', 'ventas', 'ajustes'].includes(nombre)) nombre = 'resumen';
   document.querySelectorAll('.vista-admin').forEach((sec) => { sec.hidden = sec.dataset.vista !== nombre; });
@@ -899,27 +928,27 @@ function mostrarVista(nombre) {
   window.scrollTo({ top: 0 });
 }
 
+// ============================================================
+// RESUMEN: facturación, stock para atender y más vendidos
+// ============================================================
 let periodoTop = '30';
 
 const dinero = (n) => `$${(n || 0).toLocaleString('es-AR')}`;
 const escapar = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// calcula la fecha inicial según el período de tiempo seleccionado para las estadísticas
 function inicioDe(periodo) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  if (periodo === 'semana') d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); 
+  if (periodo === 'semana') d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // lunes
   if (periodo === 'mes') d.setDate(1);
   return d;
 }
 
-// calcula el monto total y la cantidad de ventas a partir de una fecha de inicio
 function facturacionDesde(desde) {
   const lista = ventasCache.filter((v) => new Date(v.createdAt) >= desde);
   return { monto: lista.reduce((acc, v) => acc + (v.total || 0), 0), cantidad: lista.length };
 }
 
-// calcula el ranking de productos más vendidos según el período de días indicado
 function rankingProductos(dias) {
   let lista = ventasCache;
   if (dias !== 'todo') {
@@ -936,18 +965,19 @@ function rankingProductos(dias) {
   return Object.entries(porNombre).map(([nombre, unidades]) => ({ nombre, unidades })).sort((a, b) => b.unidades - a.unidades).slice(0, 5);
 }
 
-// genera el html para una fila de control de stock en el resumen
 function filaStock(p, etiqueta, clase) {
   return `
     <div class="fila-stock">
       <span class="fila-stock-nombre">${escapar(p.nombre)}${p.activo ? '' : ' <small>(oculto)</small>'}</span>
       <span class="badge ${clase}">${etiqueta}</span>
-      <button type="button" class="btn-enlace-admin" onclick="prepararEditarProducto('${p._id}')">Modificar</button>
+      <button type="button" class="btn-enlace-admin" onclick="prepararEditarProducto('${p._id}')">Reponer</button>
     </div>`;
 }
 
-// actualiza y dibuja las tarjetas de resumen, alertas de stock y productos más vendidos en el panel
 function renderizarResumen() {
+  renderizarNotificaciones();
+  renderizarObjetivo();
+  renderizarReportesAnuales();
   const poner = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
   [['Hoy', 'hoy'], ['Semana', 'semana'], ['Mes', 'mes']].forEach(([nombre, periodo]) => {
     const f = facturacionDesde(inicioDe(periodo));
@@ -955,6 +985,7 @@ function renderizarResumen() {
     poner(`kpi${nombre}Cant`, `${f.cantidad} venta${f.cantidad === 1 ? '' : 's'}`);
   });
 
+  // Stock para atender: agotados primero, después los que se están por agotar
   const agotados = productosCache.filter((p) => p.stock === 0);
   const porAgotarse = productosCache.filter((p) => p.stock > 0 && p.stock <= UMBRAL_STOCK_BAJO).sort((a, b) => a.stock - b.stock);
   const contStock = document.getElementById('listaStock');
@@ -966,11 +997,12 @@ function renderizarResumen() {
     const MAX = 6;
     contStock.innerHTML = filas.length === 0
       ? '<p class="vacio-resumen">✔ Todo el stock está bien por ahora.</p>'
-      : `<p class="resumen-conteo"><strong>${agotados.length}</strong> agotado${agotados.length === 1 ? '' : 's'} · <strong>${porAgotarse.length}</strong> por agotarse</p>`
+      : `<p class="resumen-conteo"><strong>${agotados.length}</strong> agotado${agotados.length === 1 ? '' : 's'} · <strong>${porAgotarse.length}</strong> por agotarse (hasta ${UMBRAL_STOCK_BAJO} u.)</p>`
         + filas.slice(0, MAX).join('')
         + (filas.length > MAX ? `<button type="button" class="btn-enlace-admin" data-ir-vista="productos">Ver ${filas.length - MAX} más en Productos →</button>` : '');
   }
 
+  // Más vendidos
   document.querySelectorAll('#chipsTop [data-top]').forEach((b) => b.classList.toggle('activo', b.dataset.top === periodoTop));
   const ranking = rankingProductos(periodoTop);
   const contTop = document.getElementById('listaTop');
@@ -989,13 +1021,15 @@ function renderizarResumen() {
   }
 }
 
+// ============================================================
+// FILTROS DE VENTAS: atajos de fecha, resumen y limpiar
+// ============================================================
 const fechaLocalISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function marcarChipRango(rango) {
   document.querySelectorAll('#chipsRango [data-rango]').forEach((b) => b.classList.toggle('activo', b.dataset.rango === rango));
 }
 
-// aplica un rango de fechas preestablecido en los filtros de ventas
 function aplicarRango(rango) {
   const hoy = new Date();
   let desde = '';
@@ -1010,13 +1044,11 @@ function aplicarRango(rango) {
   renderizarVentas();
 }
 
-// limpia los filtros aplicados en la sección de ventas
 function limpiarFiltrosVentas() {
   document.getElementById('filtroOrden').value = '';
   aplicarRango('todo');
 }
 
-// actualiza el texto resumen con la cantidad y el total de las ventas filtradas
 function actualizarResumenFiltro(ventas) {
   const el = document.getElementById('resumenFiltroVentas');
   if (!el) return;
@@ -1026,11 +1058,14 @@ function actualizarResumenFiltro(ventas) {
     : `${ventas.length} venta${ventas.length === 1 ? '' : 's'} · Total ${dinero(total)}`;
 }
 
-// genera el código visual formateado para una venta
+// Código fijo de la venta (sale del número guardado en la base, no de la posición en la lista)
 function codigoVenta(v) {
   return v.numero ? `V-${String(v.numero).padStart(4, '0')}` : `V-${String(v._id).slice(-4).toUpperCase()}`;
 }
 
+// ============================================================
+// VALIDACIÓN DE FORMULARIOS (avisos claros, campo por campo)
+// ============================================================
 function etiquetaDe(campo) {
   const l = campo.id ? document.querySelector(`label[for="${campo.id}"]`) : null;
   return (l ? l.textContent : campo.placeholder || 'Campo').replace('*', '').replace(':', '').trim();
@@ -1048,7 +1083,7 @@ function marcarErrorCampo(campo, mensaje) {
   campo.insertAdjacentHTML('afterend', `<small class="msg-campo-error">${mensaje}</small>`);
 }
 
-// valida que los campos requeridos de un formulario estén completos correctamente
+// Devuelve true si todo está bien. Si falta algo: marca cada campo, enfoca el primero y avisa cuáles faltan.
 function validarFormulario(form) {
   form.querySelectorAll('.campo-error').forEach(limpiarErrorCampo);
   const faltan = [];
@@ -1072,4 +1107,309 @@ function validarFormulario(form) {
     return false;
   }
   return true;
+}
+
+
+// ============================================================
+// CAMPANITA: avisa cuando un producto queda con 1 unidad o sin stock
+// ============================================================
+function renderizarNotificaciones() {
+  const contador = document.getElementById('campanaContador');
+  const lista = document.getElementById('listaNotificaciones');
+  if (!contador || !lista) return;
+
+  const avisos = productosCache
+    .filter((p) => p.stock <= 1)
+    .sort((a, b) => a.stock - b.stock)
+    .map((p) => ({
+      id: p._id,
+      agotado: p.stock === 0,
+      texto: p.stock === 0 ? `${escapar(p.nombre)} se agotó` : `Queda 1 unidad de ${escapar(p.nombre)}`,
+      oculto: !p.activo,
+    }));
+
+  contador.textContent = avisos.length > 9 ? '9+' : String(avisos.length);
+  contador.hidden = avisos.length === 0;
+  document.getElementById('btnCampana')?.classList.toggle('con-avisos', avisos.length > 0);
+
+  lista.innerHTML = avisos.length === 0
+    ? '<p class="notif-vacia">✔ Todo en orden: no hay avisos de stock.</p>'
+    : avisos.map((a) => `
+        <div class="notif-item ${a.agotado ? 'notif-agotado' : 'notif-ultima'}">
+          <span class="notif-punto"></span>
+          <span class="notif-texto">${a.texto}${a.oculto ? ' <small>(oculto)</small>' : ''}</span>
+          <button type="button" class="btn-enlace-admin" data-reponer="${a.id}">Reponer</button>
+        </div>`).join('');
+}
+
+function cerrarPanelNotificaciones() {
+  document.getElementById('panelNotificaciones')?.setAttribute('hidden', '');
+  document.getElementById('btnCampana')?.setAttribute('aria-expanded', 'false');
+}
+
+function configurarCampanita() {
+  const boton = document.getElementById('btnCampana');
+  const panel = document.getElementById('panelNotificaciones');
+  if (!boton || !panel) return;
+  boton.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const abrir = panel.hasAttribute('hidden');
+    panel.toggleAttribute('hidden', !abrir);
+    boton.setAttribute('aria-expanded', String(abrir));
+  });
+  panel.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    const b = ev.target.closest('[data-reponer]');
+    if (b) { cerrarPanelNotificaciones(); prepararEditarProducto(b.dataset.reponer); }
+  });
+  document.addEventListener('click', cerrarPanelNotificaciones);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarPanelNotificaciones(); });
+}
+
+// ============================================================
+// GRÁFICOS DE BARRAS POR AÑO (productos vendidos y valor de las ventas, mes a mes)
+// ============================================================
+const MESES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const ANIO_INICIAL_REPORTES = 2000;
+
+const compacto = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
+
+function totalesPorMes(anio) {
+  const unidades = Array(12).fill(0);
+  const monto = Array(12).fill(0);
+  let hayVentas = false;
+  ventasCache.forEach((v) => {
+    const f = new Date(v.createdAt);
+    if (f.getFullYear() !== anio) return;
+    hayVentas = true;
+    unidades[f.getMonth()] += (v.items || []).reduce((acc, it) => acc + (Number(it.cantidad) || 0), 0);
+    monto[f.getMonth()] += v.total || 0;
+  });
+  return { unidades, monto, hayVentas };
+}
+
+function graficoBarrasHTML(valores, etiqueta, formatoCompleto) {
+  const max = Math.max(...valores, 0);
+  return `<div class="grafico-barras">${valores.map((v, i) => `
+    <div class="barra-col" title="${MESES_LARGO[i]}: ${formatoCompleto(v)}">
+      <span class="barra-valor">${v > 0 ? etiqueta(v) : ''}</span>
+      <div class="barra-pista"><div class="barra-relleno" style="height:${v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></div></div>
+      <span class="barra-mes">${MESES_CORTO[i]}</span>
+    </div>`).join('')}</div>`;
+}
+
+function renderizarReportesAnuales() {
+  const selector = document.getElementById('selectorAnio');
+  if (!selector) return;
+  const anioActual = new Date().getFullYear();
+  if (selector.options.length === 0) {
+    for (let a = ANIO_INICIAL_REPORTES; a <= anioActual; a++) selector.add(new Option(String(a), String(a)));
+    selector.value = String(anioActual);
+  }
+  const anio = Number(selector.value);
+  const { unidades, monto, hayVentas } = totalesPorMes(anio);
+  document.getElementById('tituloReporteAnio').textContent = hayVentas ? `Ventas ${anio}` : `No hubo ventas en ${anio}`;
+  document.getElementById('graficoUnidades').innerHTML = graficoBarrasHTML(hayVentas ? unidades : Array(12).fill(0), String, (n) => `${n} productos`);
+  document.getElementById('graficoMonto').innerHTML = graficoBarrasHTML(hayVentas ? monto : Array(12).fill(0), compacto, dinero);
+  renderizarComparacion();
+}
+
+// ============================================================
+// OBJETIVO DEL MES (productos a vender) + comparación con el mes anterior
+// ============================================================
+let objetivoActual = null;
+
+function periodoActual() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// Productos vendidos en un mes (hastaDia: solo cuenta hasta ese día del mes)
+function unidadesDelMes(anio, mes0, hastaDia = 31) {
+  return ventasCache.reduce((acc, v) => {
+    const f = new Date(v.createdAt);
+    if (f.getFullYear() !== anio || f.getMonth() !== mes0 || f.getDate() > hastaDia) return acc;
+    return acc + (v.items || []).reduce((s, it) => s + (Number(it.cantidad) || 0), 0);
+  }, 0);
+}
+
+// Compara este mes contra el mes anterior en el MISMO período (ej: 1 al 12 de este mes vs 1 al 12 del anterior)
+function comparacionConMesAnterior() {
+  const hoy = new Date();
+  const dia = hoy.getDate();
+  const ant = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+  const diasAnt = new Date(ant.getFullYear(), ant.getMonth() + 1, 0).getDate();
+  const actual = unidadesDelMes(hoy.getFullYear(), hoy.getMonth(), dia);
+  const previo = unidadesDelMes(ant.getFullYear(), ant.getMonth(), Math.min(dia, diasAnt));
+  if (previo === 0 && actual === 0) return { texto: 'Todavía no hay ventas este mes ni el mes anterior para comparar.', clase: '' };
+  if (previo === 0) return { texto: 'El mes anterior no tuvo ventas, no hay con qué comparar.', clase: '' };
+  const pct = Math.round(((actual - previo) / previo) * 100);
+  if (pct === 0) return { texto: 'Vas igual que el mes anterior (mismo período).', clase: '' };
+  return pct > 0
+    ? { texto: `Vas un ${pct}% por encima del mes anterior (mismo período).`, clase: 'objetivo-sube' }
+    : { texto: `Vas un ${Math.abs(pct)}% por debajo del mes anterior (mismo período).`, clase: 'objetivo-baja' };
+}
+
+function renderizarObjetivo() {
+  const cuerpo = document.getElementById('objetivoCuerpo');
+  if (!cuerpo) return;
+  const hoy = new Date();
+  const vendidas = unidadesDelMes(hoy.getFullYear(), hoy.getMonth());
+  document.getElementById('objetivoTitulo').textContent = `Objetivo: productos a vender en ${MESES_LARGO[hoy.getMonth()]}`;
+
+  const meta = objetivoActual?.unidades || 0;
+  document.getElementById('btnModificarObjetivo').hidden = !meta;
+  if (!meta) {
+    cuerpo.innerHTML = `
+      <p class="vacio-resumen">Aún no fijaste ningún objetivo este mes</p>
+      <button type="button" class="btn btn-salvia btn-sm" id="btnFijarObjetivo">Fijar objetivo</button>`;
+  } else {
+    const pct = Math.round((vendidas / meta) * 100);
+    cuerpo.innerHTML = `
+      <div class="fila-top-linea"><span><strong>${vendidas}</strong> vendidos</span><span>Objetivo: <strong>${meta}</strong></span></div>
+      <div class="barra-top barra-objetivo"><span style="width:${Math.min(100, Math.max(vendidas > 0 ? 4 : 0, pct))}%"></span></div>
+      <div class="objetivo-pct">${pct >= 100 ? '¡Objetivo cumplido! 🎉' : `${pct}% del objetivo`}</div>`;
+  }
+  const c = comparacionConMesAnterior();
+  const msg = document.getElementById('objetivoMensaje');
+  msg.textContent = c.texto;
+  msg.className = `objetivo-mensaje ${c.clase}`;
+}
+
+async function cargarObjetivoActual() {
+  try {
+    objetivoActual = await fetchProtegido(`${CONFIG.API_URL}/objetivos/${periodoActual()}`);
+  } catch (err) {
+    objetivoActual = null;
+  }
+  renderizarObjetivo();
+}
+
+function abrirModalObjetivo() {
+  const hoy = new Date();
+  document.getElementById('formObjetivo').querySelectorAll('.campo-error').forEach(limpiarErrorCampo);
+  document.getElementById('objMesNombre').textContent = MESES_LARGO[hoy.getMonth()];
+  document.getElementById('tituloModalObjetivo').textContent = objetivoActual?.unidades ? 'Modificar objetivo' : 'Fijar objetivo';
+  document.getElementById('objUnidades').value = objetivoActual?.unidades || '';
+  toggleModal('modalObjetivo', 'fondoModalObjetivo', true);
+  document.getElementById('objUnidades').focus();
+}
+
+function cerrarModalObjetivo() {
+  toggleModal('modalObjetivo', 'fondoModalObjetivo', false);
+}
+
+async function guardarObjetivo(ev) {
+  ev.preventDefault();
+  if (!validarFormulario(ev.target)) return;
+  try {
+    objetivoActual = await fetchProtegido(`${CONFIG.API_URL}/objetivos/${periodoActual()}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unidades: Number(document.getElementById('objUnidades').value) }),
+    });
+    cerrarModalObjetivo();
+    renderizarObjetivo();
+    mostrarAviso('Objetivo guardado');
+  } catch (err) {
+    avisarError(err);
+  }
+}
+
+function configurarObjetivoYReportes() {
+  document.getElementById('selectorAnio')?.addEventListener('change', renderizarReportesAnuales);
+  document.getElementById('btnVerMasVentas')?.addEventListener('click', () => { ventasVisibles += LIMITE_VENTAS; renderizarVentas(); });
+  configurarComparador();
+  document.addEventListener('click', (ev) => { if (ev.target.closest('#btnFijarObjetivo, #btnModificarObjetivo')) abrirModalObjetivo(); });
+  document.getElementById('btnCerrarModalObjetivo')?.addEventListener('click', cerrarModalObjetivo);
+  document.getElementById('fondoModalObjetivo')?.addEventListener('click', cerrarModalObjetivo);
+  document.getElementById('formObjetivo')?.addEventListener('submit', guardarObjetivo);
+  configurarCampanita();
+}
+
+
+// ============================================================
+// COMPARAR AÑOS (uno arriba y el otro abajo): productos vendidos y dinero ganado
+// ============================================================
+function graficoEspejoHTML(valoresA, valoresB, etiqueta, formatoCompleto, anioA, anioB) {
+  const max = Math.max(...valoresA, ...valoresB, 0);
+  const alto = (v) => (v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0);
+  return `<div class="grafico-espejo">${MESES_CORTO.map((mes, i) => `
+    <div class="espejo-col" title="${MESES_LARGO[i]} — ${anioA}: ${formatoCompleto(valoresA[i])} · ${anioB}: ${formatoCompleto(valoresB[i])}">
+      <span class="barra-valor">${valoresA[i] > 0 ? etiqueta(valoresA[i]) : ''}</span>
+      <div class="espejo-mitad espejo-arriba"><div class="barra-relleno" style="height:${alto(valoresA[i])}%"></div></div>
+      <span class="barra-mes">${mes}</span>
+      <div class="espejo-mitad espejo-abajo"><div class="barra-relleno barra-b" style="height:${alto(valoresB[i])}%"></div></div>
+      <span class="barra-valor">${valoresB[i] > 0 ? etiqueta(valoresB[i]) : ''}</span>
+    </div>`).join('')}</div>`;
+}
+
+function resumenComparacionHTML(anioA, totalA, anioB, totalB, formato) {
+  let variacion = '';
+  if (totalB > 0) {
+    const pct = Math.round(((totalA - totalB) / totalB) * 100);
+    variacion = `<span class="cmp-var ${pct > 0 ? 'cmp-sube' : pct < 0 ? 'cmp-baja' : ''}">${pct > 0 ? '+' : ''}${pct}%</span>`;
+  } else if (totalA > 0) {
+    variacion = '<span class="cmp-var">sin datos del año de abajo</span>';
+  }
+  return `
+    <div class="cmp-linea"><span class="leyenda leyenda-a"></span><strong>${anioA}</strong> ${formato(totalA)}</div>
+    <div class="cmp-linea"><span class="leyenda leyenda-b"></span><strong>${anioB}</strong> ${formato(totalB)}</div>
+    ${variacion ? `<div class="cmp-linea cmp-variacion">${anioA} vs ${anioB}: ${variacion}</div>` : ''}`;
+}
+
+function renderizarComparacion() {
+  const panel = document.getElementById('comparadorAnios');
+  if (!panel || panel.hidden) return;
+  const anioA = Number(document.getElementById('cmpAnioA').value);
+  const anioB = Number(document.getElementById('cmpAnioB').value);
+  const mensaje = document.getElementById('cmpMensaje');
+  const graficos = document.getElementById('cmpGraficos');
+
+  if (anioA === anioB) {
+    mensaje.textContent = 'Elegí dos años distintos para compararlos.';
+    mensaje.hidden = false;
+    graficos.hidden = true;
+    return;
+  }
+  graficos.hidden = false;
+  const A = totalesPorMes(anioA);
+  const B = totalesPorMes(anioB);
+  const sinVentas = [[anioA, A], [anioB, B]].filter(([, t]) => !t.hayVentas).map(([a]) => a);
+  mensaje.textContent = sinVentas.length ? `No hubo ventas en ${sinVentas.join(' ni en ')}.` : '';
+  mensaje.hidden = sinVentas.length === 0;
+
+  const suma = (arr) => arr.reduce((a, b) => a + b, 0);
+  document.getElementById('cmpResumenUnidades').innerHTML = resumenComparacionHTML(anioA, suma(A.unidades), anioB, suma(B.unidades), (n) => `${n} productos`);
+  document.getElementById('cmpResumenMonto').innerHTML = resumenComparacionHTML(anioA, suma(A.monto), anioB, suma(B.monto), dinero);
+  document.getElementById('cmpGraficoUnidades').innerHTML = graficoEspejoHTML(A.unidades, B.unidades, String, (n) => `${n} productos`, anioA, anioB);
+  document.getElementById('cmpGraficoMonto').innerHTML = graficoEspejoHTML(A.monto, B.monto, compacto, dinero, anioA, anioB);
+}
+
+function configurarComparador() {
+  const boton = document.getElementById('btnComparar');
+  const panel = document.getElementById('comparadorAnios');
+  if (!boton || !panel) return;
+  boton.addEventListener('click', () => {
+    const abrir = panel.hidden;
+    panel.hidden = !abrir;
+    boton.textContent = abrir ? 'Ocultar comparación' : 'Comparar años';
+    boton.setAttribute('aria-expanded', String(abrir));
+    if (abrir) {
+      const actual = new Date().getFullYear();
+      ['cmpAnioA', 'cmpAnioB'].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (sel.options.length === 0) for (let a = ANIO_INICIAL_REPORTES; a <= actual; a++) sel.add(new Option(String(a), String(a)));
+      });
+      const selA = document.getElementById('cmpAnioA');
+      if (!selA.dataset.listo) {
+        selA.value = String(actual);
+        document.getElementById('cmpAnioB').value = String(Math.max(ANIO_INICIAL_REPORTES, actual - 1));
+        selA.dataset.listo = '1';
+      }
+      renderizarComparacion();
+    }
+  });
+  ['cmpAnioA', 'cmpAnioB'].forEach((id) => document.getElementById(id).addEventListener('change', renderizarComparacion));
 }
