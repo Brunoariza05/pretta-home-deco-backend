@@ -1191,12 +1191,15 @@ function totalesPorMes(anio) {
 
 function graficoBarrasHTML(valores, etiqueta, formatoCompleto) {
   const max = Math.max(...valores, 0);
-  return `<div class="grafico-barras">${valores.map((v, i) => `
-    <div class="barra-col" title="${MESES_LARGO[i]}: ${formatoCompleto(v)}">
-      <span class="barra-valor">${v > 0 ? etiqueta(v) : ''}</span>
-      <div class="barra-pista"><div class="barra-relleno" style="height:${v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></div></div>
-      <span class="barra-mes">${MESES_CORTO[i]}</span>
-    </div>`).join('')}</div>`;
+  return `<div class="grafico-barras">${valores.map((v, i) => {
+    const detalle = `${MESES_LARGO[i]}: ${formatoCompleto(v)}`;
+    return `
+      <div class="barra-col" title="${detalle}" data-detalle="${detalle}">
+        <span class="barra-valor">${v > 0 ? etiqueta(v) : ''}</span>
+        <div class="barra-pista"><div class="barra-relleno" style="height:${v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0}%"></div></div>
+        <span class="barra-mes">${MESES_CORTO[i]}</span>
+      </div>`;
+  }).join('')}</div>`;
 }
 
 function renderizarReportesAnuales() {
@@ -1326,6 +1329,7 @@ function configurarObjetivoYReportes() {
   document.getElementById('fondoModalObjetivo')?.addEventListener('click', cerrarModalObjetivo);
   document.getElementById('formObjetivo')?.addEventListener('submit', guardarObjetivo);
   configurarCampanita();
+  configurarTooltipGraficos();
 }
 
 
@@ -1335,16 +1339,19 @@ function configurarObjetivoYReportes() {
 function graficoEspejoHTML(valoresA, valoresB, etiqueta, formatoCompleto, anioA, anioB) {
   const max = Math.max(...valoresA, ...valoresB, 0);
   const alto = (v) => (v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0);
-  return `<div class="grafico-espejo">${MESES_CORTO.map((mes, i) => `
-    <div class="espejo-col" title="${MESES_LARGO[i]} — ${anioA}: ${formatoCompleto(valoresA[i])} · ${anioB}: ${formatoCompleto(valoresB[i])}">
-      <span class="barra-valor">${valoresA[i] > 0 ? etiqueta(valoresA[i]) : ''}</span>
-      <div class="espejo-mitad espejo-arriba"><div class="barra-relleno" style="height:${alto(valoresA[i])}%"></div></div>
-      <span class="barra-mes">${mes}</span>
-      <div class="espejo-mitad espejo-abajo"><div class="barra-relleno barra-b" style="height:${alto(valoresB[i])}%"></div></div>
-      <span class="barra-valor">${valoresB[i] > 0 ? etiqueta(valoresB[i]) : ''}</span>
-    </div>`).join('')}</div>`;
+  return `<div class="grafico-espejo">${MESES_CORTO.map((mes, i) => {
+    const detA = `${MESES_LARGO[i]} ${anioA}: ${formatoCompleto(valoresA[i])}`;
+    const detB = `${MESES_LARGO[i]} ${anioB}: ${formatoCompleto(valoresB[i])}`;
+    return `
+      <div class="espejo-col">
+        <span class="barra-valor">${valoresA[i] > 0 ? etiqueta(valoresA[i]) : ''}</span>
+        <div class="espejo-mitad espejo-arriba" title="${detA}" data-detalle="${detA}"><div class="barra-relleno" style="height:${alto(valoresA[i])}%"></div></div>
+        <span class="barra-mes">${mes}</span>
+        <div class="espejo-mitad espejo-abajo" title="${detB}" data-detalle="${detB}"><div class="barra-relleno barra-b" style="height:${alto(valoresB[i])}%"></div></div>
+        <span class="barra-valor">${valoresB[i] > 0 ? etiqueta(valoresB[i]) : ''}</span>
+      </div>`;
+  }).join('')}</div>`;
 }
-
 function resumenComparacionHTML(anioA, totalA, anioB, totalB, formato) {
   let variacion = '';
   if (totalB > 0) {
@@ -1412,4 +1419,47 @@ function configurarComparador() {
     }
   });
   ['cmpAnioA', 'cmpAnioB'].forEach((id) => document.getElementById(id).addEventListener('change', renderizarComparacion));
+}
+
+function configurarTooltipGraficos() {
+  const esTactil = () => window.matchMedia('(hover: none)').matches || navigator.maxTouchPoints > 0;
+  const tip = document.createElement('div');
+  tip.className = 'tooltip-grafico';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+
+  let barraActiva = null;
+  let timer = null;
+
+  const ocultar = () => {
+    tip.hidden = true;
+    barraActiva?.classList.remove('barra-activa');
+    barraActiva = null;
+  };
+
+  document.addEventListener('click', (ev) => {
+    if (!esTactil()) return;
+    const barra = ev.target.closest('[data-detalle]');
+    if (!barra) { ocultar(); return; }
+
+    barraActiva?.classList.remove('barra-activa');
+    barraActiva = barra;
+    barraActiva.classList.add('barra-activa');
+
+    tip.textContent = barra.dataset.detalle;
+    tip.hidden = false;
+
+    const rect = barra.getBoundingClientRect();
+    const mitad = tip.offsetWidth / 2;
+    const x = Math.min(window.innerWidth - mitad - 8, Math.max(mitad + 8, rect.left + rect.width / 2));
+    const y = Math.max(tip.offsetHeight + 8, rect.top - 6);
+
+    tip.style.left = `${x}px`;
+    tip.style.top = `${y}px`;
+
+    clearTimeout(timer);
+    timer = setTimeout(ocultar, 2500);
+  });
+
+  window.addEventListener('scroll', ocultar, { passive: true });
 }

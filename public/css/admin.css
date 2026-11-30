@@ -508,3 +508,42 @@ main.envoltorio-admin {
 #cmpGraficos .espejo-arriba .barra-relleno { background: #7e9a72; border-radius: 6px 6px 0 0; }
 #cmpGraficos .espejo-abajo .barra-relleno { background: #a8845f; border-radius: 0 0 6px 6px; }
 .espejo-col .barra-mes { padding: 2px 0; border-top: 1px solid #ddcdaf; border-bottom: 1px solid #ddcdaf; width: 100%; text-align: center; }
+
+.barra-col, .espejo-arriba, .espejo-abajo {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.barra-activa .barra-relleno { filter: brightness(0.86); }
+
+.tooltip-grafico {
+  position: fixed;
+  z-index: 1200;
+  background: #3e2e22;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 5px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(62, 46, 34, 0.25);
+  transform: translate(-50%, -100%);
+}
+.tooltip-grafico[hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  main.envoltorio-admin { padding-left: 12px; padding-right: 12px; }
+  .comparador-anios { padding: 12px 10px; }
+  .tarjeta-resumen { padding: 14px 10px; }
+  .grafico-barras, .grafico-espejo { gap: 2px; }
+  .barra-valor {
+    font-size: 7.5px;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .barra-mes {
+    font-size: 8.5px;
+    letter-spacing: -0.03em;
+  }
+}
