@@ -116,8 +116,8 @@
         </div>
         <div class="tabla-contenedor">
           <table class="tabla-admin">
-            <thead><tr><th>Imagen</th><th>Nombre</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Visible</th><th>Acciones</th></tr></thead>
-            <tbody id="tablaProductosBody"><tr><td colspan="7" class="texto-centro">Cargando productos...</td></tr></tbody>
+            <thead><tr><th>Imagen</th><th>Nombre</th><th>Sección</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Visible</th><th>Acciones</th></tr></thead>
+            <tbody id="tablaProductosBody"><tr><td colspan="8" class="texto-centro">Cargando productos...</td></tr></tbody>
           </table>
         </div>
       </section>
@@ -242,6 +242,16 @@
       <div class="grupo-campo">
         <label for="prodDescripcion">Descripción <span class="req">*</span></label>
         <textarea id="prodDescripcion" rows="3" required></textarea>
+      </div>
+      <div class="grupo-campo">
+        <label for="prodSeccion">Sección <span class="req">*</span></label>
+        <select id="prodSeccion" required>
+          <option value="" disabled selected>Elegí una sección</option>
+          <option value="Cocina">Cocina</option>
+          <option value="Baño">Baño</option>
+          <option value="Habitacion">Habitación</option>
+          <option value="Living">Living</option>
+        </select>
       </div>
       <div class="grid-2-col">
         <div class="grupo-campo">
@@ -369,5 +379,6 @@
   </div>
 
   <script src="js/admin.js"></script>
+  <script src="js/ayuda.js" data-ayuda="admin"></script>
 </body>
 </html>

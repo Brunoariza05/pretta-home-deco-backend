@@ -113,8 +113,18 @@
           <option value="menor">Precio: menor a mayor</option>
           <option value="mayor">Precio: mayor a menor</option>
         </select>
+        <div class="chips-seccion" role="group" aria-label="Filtrar por sección" data-filtros-seccion>
+          <button type="button" class="chip-seccion activo" data-seccion="" aria-pressed="true">Todos</button>
+          <button type="button" class="chip-seccion" data-seccion="Cocina" aria-pressed="false">Cocina</button>
+          <button type="button" class="chip-seccion" data-seccion="Baño" aria-pressed="false">Baño</button>
+          <button type="button" class="chip-seccion" data-seccion="Habitacion" aria-pressed="false">Habitación</button>
+          <button type="button" class="chip-seccion" data-seccion="Living" aria-pressed="false">Living</button>
+        </div>
         <div class="grilla-productos" data-grilla-productos aria-live="polite">
           <p class="mensaje-vacio">Cargando catálogo...</p>
+        </div>
+        <div class="ver-mas-catalogo" data-catalogo-ver-mas-contenedor hidden>
+          <button type="button" class="btn btn-secundario" data-catalogo-ver-mas>Ver más productos</button>
         </div>
       </div>
     </section>
@@ -209,5 +219,6 @@
   </div>
 
   <script src="js/app.js"></script>
+  <script src="js/ayuda.js" data-ayuda="tienda"></script>
 </body>
 </html>

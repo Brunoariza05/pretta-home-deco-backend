@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const MAX_IMAGENES = 5;
+const SECCIONES = ['Cocina', 'Baño', 'Habitacion', 'Living'];
 
 // esquema para guardar las fotos asociadas a un producto y saber cuál es la principal
 const imagenSchema = new mongoose.Schema({
@@ -13,6 +14,12 @@ const imagenSchema = new mongoose.Schema({
 const productoSchema = new mongoose.Schema({
   nombre: { type: String, required: true, trim: true, index: true },
   descripcion: { type: String, required: true },
+  seccion: {
+    type: String,
+    required: [true, 'La sección es obligatoria'],
+    enum: { values: SECCIONES, message: 'Sección inválida: elegí Cocina, Baño, Habitacion o Living' },
+    index: true,
+  },
   precio: { type: Number, required: true, min: 0 },
   stock: { type: Number, required: true, default: 0, min: 0 },
   imagenes: {
@@ -27,6 +34,7 @@ const productoSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 productoSchema.statics.MAX_IMAGENES = MAX_IMAGENES;
+productoSchema.statics.SECCIONES = SECCIONES;
 
 // método para asegurar que siempre haya una foto marcada como principal (por defecto la primera)
 productoSchema.methods.asegurarPrincipal = function () {

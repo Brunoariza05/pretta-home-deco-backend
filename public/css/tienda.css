@@ -541,3 +541,20 @@
   max-width: 100%; max-height: 38vh;
   object-fit: contain; margin: 0 auto; border-radius: 12px;
 }
+
+/* ===== Filtro por sección y botón "Ver más" del catálogo ===== */
+.chips-seccion { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.chip-seccion {
+  padding: 8px 18px;
+  border: 1px solid var(--arena-linea);
+  border-radius: 999px;
+  background: var(--blanco);
+  color: var(--marron-oscuro);
+  font-size: 0.92rem;
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.chip-seccion:hover { border-color: var(--salvia); }
+.chip-seccion.activo { background: var(--salvia-oscuro); border-color: var(--salvia-oscuro); color: var(--blanco); }
+.ver-mas-catalogo { display: flex; justify-content: center; margin-top: 32px; }
+.ver-mas-catalogo[hidden] { display: none; }

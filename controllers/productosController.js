@@ -4,7 +4,7 @@ const { subirImagen, borrarImagen } = require('../config/cloudinary');
 
 const MAX_IMAGENES = Producto.MAX_IMAGENES; 
 
-const CAMPOS_EDITABLES = ['nombre', 'descripcion', 'precio', 'stock', 'activo'];
+const CAMPOS_EDITABLES = ['nombre', 'descripcion', 'seccion', 'precio', 'stock', 'activo'];
 const tomarCampos = body => CAMPOS_EDITABLES.reduce((acc, c) => (body[c] !== undefined ? { ...acc, [c]: body[c] } : acc), {});
 
 function mensajeLimiteFotos(actuales) {

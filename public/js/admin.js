@@ -11,6 +11,11 @@ let idVentaEditando = null;
 let datosCache = null;
 let productoEditandoId = null; // producto abierto en el modal (null = producto nuevo)
 const MAX_IMAGENES_PRODUCTO = 5;
+// secciones: el valor guardado en la base -> el nombre que se muestra
+const SECCIONES = { Cocina: 'Cocina', Baño: 'Baño', Habitacion: 'Habitación', Living: 'Living' };
+const normSeccion = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// devuelve el valor oficial de una sección aunque venga con otras mayúsculas o sin tilde ('' si no existe)
+const claveSeccion = (valor) => Object.keys(SECCIONES).find((k) => normSeccion(k) === normSeccion(valor)) || '';
 
 // ============================================================
 // AYUDANTES: modales, fetch autenticado y avisos
@@ -188,14 +193,14 @@ async function cargarProductosAdmin() {
     if (err.message === '401') return;
     console.error(err);
     const tbody = document.getElementById('tablaProductosBody');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="texto-centro">Error al cargar datos.</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="texto-centro">Error al cargar datos.</td></tr>`;
   }
 }
 
 function renderizarProductos() {
   const tbody = document.getElementById('tablaProductosBody');
   if (productosCache.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="texto-centro">No hay productos registrados.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="texto-centro">No hay productos registrados.</td></tr>`;
     return;
   }
 
@@ -214,6 +219,7 @@ function renderizarProductos() {
       <tr data-id="${p._id}">
         <td><img src="${imgUrl}" class="img-tabla-thumb" onerror="this.src='placeholder.svg'"></td>
         <td><strong>${p.nombre}</strong></td>
+        <td>${SECCIONES[claveSeccion(p.seccion)] || '—'}</td>
         <td>$${p.precio.toLocaleString('es-AR')}</td>
         <td>${p.stock} u.</td>
         <td>${estadoBadge}</td>
@@ -265,6 +271,7 @@ function abrirModalProducto(prod = null) {
     document.getElementById('prodDescripcion').value = prod.descripcion;
     document.getElementById('prodPrecio').value = prod.precio;
     document.getElementById('prodStock').value = prod.stock;
+    document.getElementById('prodSeccion').value = claveSeccion(prod.seccion);
     document.getElementById('prodActivo').checked = prod.activo;
   } else {
     document.getElementById('modalProductoTitulo').textContent = 'Cargar Producto';
@@ -411,6 +418,7 @@ async function guardarProducto(ev) {
   formData.append('descripcion', document.getElementById('prodDescripcion').value);
   formData.append('precio', document.getElementById('prodPrecio').value);
   formData.append('stock', document.getElementById('prodStock').value);
+  formData.append('seccion', document.getElementById('prodSeccion').value);
   formData.append('activo', document.getElementById('prodActivo').checked);
   for (const file of document.getElementById('prodImagenes').files) formData.append('imagenes', file);
 

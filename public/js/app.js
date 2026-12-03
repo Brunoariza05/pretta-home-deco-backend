@@ -8,6 +8,13 @@ const CONFIG = {
 const CLAVE_CARRITO = 'pretta_carrito';
 let productosCargados = [];
 
+// catálogo: se muestran de a 3 filas y el botón "Ver más" suma 3 filas más
+const FILAS_POR_TANDA = 3;
+let filasVisibles = FILAS_POR_TANDA;
+let seccionActiva = '';
+let listaActual = [];
+let columnasActuales = 0;
+
 const CLAVE_CACHE_CATALOGO = 'pretta_cache_catalogo';
 const CLAVE_CACHE_DATOS = 'pretta_cache_datos';
 
@@ -325,9 +332,10 @@ function aplicarFiltrosCatalogo() {
   const texto = (document.querySelector('[data-buscador]')?.value || '').trim().toLowerCase();
   const orden = document.querySelector('[data-orden-precio]')?.value || '';
 
-  const lista = texto
+  let lista = texto
     ? productosCargados.filter((p) => p.nombre.toLowerCase().includes(texto))
-    : [...productosCargados]; 
+    : [...productosCargados];
+  if (seccionActiva) lista = lista.filter((p) => normalizarSeccion(p.seccion) === normalizarSeccion(seccionActiva));
   if (orden === 'menor') lista.sort((a, b) => a.precio - b.precio);
   if (orden === 'mayor') lista.sort((a, b) => b.precio - a.precio);
   renderizarGrilla(lista);
@@ -338,11 +346,37 @@ function renderizarGrilla(productos) {
   const grilla = document.querySelector('[data-grilla-productos]');
   if (!grilla) return;
 
+  listaActual = productos;
+  const contenedorVerMas = document.querySelector('[data-catalogo-ver-mas-contenedor]');
+
   if (productos.length === 0) {
     grilla.innerHTML = '<p class="mensaje-vacio">No se encontraron productos coincidentes.</p>';
+    if (contenedorVerMas) contenedorVerMas.hidden = true;
     return;
   }
-  grilla.innerHTML = productos.map(tarjetaProductoHtml).join('');
+
+  // cuántas columnas entran hoy en la grilla (cambia según el ancho de pantalla)
+  columnasActuales = columnasDeLaGrilla(grilla);
+  const maximo = columnasActuales * filasVisibles;
+  grilla.innerHTML = productos.slice(0, maximo).map(tarjetaProductoHtml).join('');
+  if (contenedorVerMas) contenedorVerMas.hidden = productos.length <= maximo;
+}
+
+// compara secciones sin importar mayúsculas ni tildes ("Habitacion" = "habitación")
+function normalizarSeccion(texto) {
+  return String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+// cuenta las columnas reales de la grilla de productos
+function columnasDeLaGrilla(grilla) {
+  const columnas = getComputedStyle(grilla).gridTemplateColumns.split(' ').filter(Boolean).length;
+  return Math.max(1, columnas);
+}
+
+// vuelve a las primeras 3 filas y aplica los filtros (buscador, orden o sección)
+function reiniciarCatalogo() {
+  filasVisibles = FILAS_POR_TANDA;
+  aplicarFiltrosCatalogo();
 }
 
 // abre el modal con el detalle completo de un producto seleccionado
@@ -539,8 +573,35 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  document.querySelector('[data-buscador]')?.addEventListener('input', aplicarFiltrosCatalogo);
-  document.querySelector('[data-orden-precio]')?.addEventListener('change', aplicarFiltrosCatalogo);
+  document.querySelector('[data-buscador]')?.addEventListener('input', reiniciarCatalogo);
+  document.querySelector('[data-orden-precio]')?.addEventListener('change', reiniciarCatalogo);
+
+  document.querySelector('[data-filtros-seccion]')?.addEventListener('click', (ev) => {
+    const chip = ev.target.closest('[data-seccion]');
+    if (!chip) return;
+    seccionActiva = chip.dataset.seccion;
+    document.querySelectorAll('[data-filtros-seccion] [data-seccion]').forEach((b) => {
+      const activo = b === chip;
+      b.classList.toggle('activo', activo);
+      b.setAttribute('aria-pressed', String(activo));
+    });
+    reiniciarCatalogo();
+  });
+
+  document.querySelector('[data-catalogo-ver-mas]')?.addEventListener('click', () => {
+    filasVisibles += FILAS_POR_TANDA;
+    renderizarGrilla(listaActual);
+  });
+
+  // si gira el celular o cambia el ancho y varían las columnas, se vuelven a acomodar las 3 filas
+  let temporizadorAncho;
+  window.addEventListener('resize', () => {
+    clearTimeout(temporizadorAncho);
+    temporizadorAncho = setTimeout(() => {
+      const grilla = document.querySelector('[data-grilla-productos]');
+      if (grilla && listaActual.length && columnasDeLaGrilla(grilla) !== columnasActuales) renderizarGrilla(listaActual);
+    }, 150);
+  });
 
   const nav = document.querySelector('[data-nav]');
   const botonMenu = document.querySelector('[data-boton-menu]');
