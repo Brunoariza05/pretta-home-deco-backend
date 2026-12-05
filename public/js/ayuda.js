@@ -1,25 +1,12 @@
-/* ============================================================
-   AYUDA INTERACTIVA — Pretta Home Deco
-   Un solo archivo para las tres páginas. Cada HTML indica qué manual mostrar:
-     <script src="js/ayuda.js" data-ayuda="tienda"></script>     (index.html)
-     <script src="js/ayuda.js" data-ayuda="admin"></script>      (admin.html)
-     <script src="js/ayuda.js" data-ayuda="recuperar"></script>  (recuperar.html)
-
-   Para cambiar un texto, editá el objeto CONTENIDOS de abajo.
-   Cada pregunta es: [ "pregunta", `respuesta en HTML` ]
-   ============================================================ */
+/* Un solo archivo para las tres páginas */
 (function () {
   'use strict';
 
   var scriptActual = document.currentScript;
   var pagina = (scriptActual && scriptActual.dataset.ayuda) || 'tienda';
-
-  // ------------------------------------------------------------
-  // CONTENIDOS
-  // ------------------------------------------------------------
   var CONTENIDOS = {
 
-    // ===================== TIENDA (index.html) =====================
+    // TIENDA (index.html) 
     tienda: {
       titulo: 'Ayuda para comprar',
       intro: 'Tocá una pregunta para ver la respuesta.',
@@ -99,7 +86,7 @@
       pie: '¿Seguís con dudas? <a href="#contacto" data-ayuda-cerrar>Escribinos desde Contacto</a>.',
     },
 
-    // ===================== PANEL (admin.html) =====================
+    // PANEL (admin.html)
     admin: {
       titulo: 'Manual del panel de gestión',
       intro: 'Tocá una pregunta para ver cómo se hace. Podés buscar con la barra de abajo.',
@@ -107,8 +94,10 @@
         {
           titulo: 'Ingresar y salir',
           items: [
-            ['¿Cómo ingreso al panel?',
-              `<p>Escribí tu <strong>usuario</strong> y tu <strong>contraseña</strong> y tocá <strong>Iniciar Sesión</strong>. Si algún dato es incorrecto, el sistema te avisa.</p>`],
+            ['¿Cómo ingreso al panel y cómo mantengo la sesión iniciada?',
+              `<p>En la pantalla de ingreso escribí tu <strong>usuario</strong> y tu <strong>contraseña</strong> y tocá <strong>Iniciar Sesión</strong>. Si algún dato es incorrecto, el sistema te avisa.</p>
+               <p>Si tildás <strong>Mantener sesión iniciada</strong>, el panel te recuerda en ese dispositivo y no te pide la contraseña cada vez. Si no la tildás, la sesión se cierra al cerrar el navegador. Con la casilla tildada la sesión dura unos 30 días; sin tildarla, como máximo unas 8 horas.</p>
+               <p class="ayuda-nota">Tildala solo en tu celular o computadora personal, nunca en un dispositivo compartido.</p>`],
             ['Me olvidé la contraseña, ¿qué hago?',
               `<p>En la pantalla de ingreso tocá <strong>Cambiar clave</strong>. Te lleva a una página donde ponés tu correo, recibís un código de 6 números y elegís una clave nueva. Ahí también hay un botón de <strong>Ayuda</strong> que explica cada paso.</p>`],
             ['¿Cómo cierro la sesión?',
@@ -234,7 +223,54 @@
       pie: '',
     },
 
-    // ============ RECUPERAR CLAVE (recuperar.html) ============
+    // INGRESO AL PANEL (admin.html, antes de iniciar sesión)
+    adminLogin: {
+      titulo: 'Ayuda para ingresar',
+      intro: 'Tocá una pregunta para ver la respuesta.',
+      secciones: [
+        {
+          titulo: 'Iniciar sesión',
+          items: [
+            ['¿Cómo ingreso al panel?',
+              `<ol>
+                 <li>Escribí tu <strong>usuario</strong> y tu <strong>contraseña</strong>.</li>
+                 <li>Si querés, tildá <strong>Mantener sesión iniciada</strong>.</li>
+                 <li>Tocá <strong>Iniciar Sesión</strong>.</li>
+               </ol>
+               <p>Si algún dato es incorrecto, el panel te avisa y podés volver a intentar.</p>`],
+            ['¿Qué significa "Mantener sesión iniciada"?',
+              `<p>Si la tildás, el panel te recuerda en ese dispositivo y no te pide la contraseña cada vez que lo abrís. La sesión dura unos <strong>30 días</strong>.</p>
+               <p>Si no la tildás, la sesión se cierra al cerrar el navegador y, de todos modos, dura como máximo unas <strong>8 horas</strong>.</p>
+               <p class="ayuda-nota">Tildala solo en tu celular o computadora personal, nunca en un dispositivo compartido.</p>`],
+            ['El panel me pide ingresar de nuevo, ¿por qué?',
+              `<p>Porque la sesión se venció (pasaron las 8 horas, o los 30 días si habías tildado la casilla) o porque cerraste el navegador sin tener la casilla tildada. Ingresá otra vez: lo que ya estaba guardado no se pierde.</p>`],
+            ['¿Cómo cierro la sesión?',
+              `<p>Una vez adentro, andá a <strong>Ajustes</strong> y tocá <strong>Cerrar sesión</strong>. Conviene hacerlo si usás un dispositivo compartido.</p>`],
+          ],
+        },
+        {
+          titulo: 'Cambiar la contraseña',
+          items: [
+            ['Me olvidé la contraseña, ¿qué hago?',
+              `<ol>
+                 <li>En esta pantalla tocá <strong>Cambiar clave</strong>.</li>
+                 <li>Escribí tu <strong>correo autorizado</strong> y tocá <strong>Enviar código</strong>.</li>
+                 <li>Revisá tu correo: te llega un <strong>código de 6 números</strong> que vale 10 minutos.</li>
+                 <li>Escribilo, tocá <strong>Verificar código</strong> y elegí tu <strong>clave nueva</strong> (mínimo 6 caracteres).</li>
+                 <li>Tocá <strong>Ir a ingresar</strong> y entrá con la clave nueva.</li>
+               </ol>
+               <p>La página de cambio de clave tiene su propia ayuda con más detalle.</p>`],
+            ['No me llega el código',
+              `<p>Esperá un minuto y revisá la carpeta de <strong>spam</strong> o correo no deseado. Verificá que el correo sea el autorizado y esté bien escrito. Después de 60 segundos se habilita el botón <strong>Reenviar código</strong>.</p>`],
+            ['Me acuerdo de mi contraseña y quiero cambiarla',
+              `<p>Ingresá al panel, andá a <strong>Ajustes</strong>, tocá <strong>Cambiar</strong> en "Contraseña" y completá la contraseña actual y la nueva.</p>`],
+          ],
+        },
+      ],
+      pie: '',
+    },
+
+    // RECUPERAR CLAVE (recuperar.html) 
     recuperar: {
       titulo: 'Ayuda para cambiar la clave',
       intro: 'Tocá una pregunta para ver la respuesta.',
@@ -281,11 +317,9 @@
     },
   };
 
-  var contenido = CONTENIDOS[pagina] || CONTENIDOS.tienda;
+  var claveContenido = pagina === 'admin' ? 'adminLogin' : pagina;
+  var contenido = CONTENIDOS[claveContenido] || CONTENIDOS.tienda;
 
-  // ------------------------------------------------------------
-  // Utilidades
-  // ------------------------------------------------------------
   function crear(etiqueta, clase, html) {
     var nodo = document.createElement(etiqueta);
     if (clase) nodo.className = clase;
@@ -293,26 +327,33 @@
     return nodo;
   }
 
-  // Minúsculas y sin tildes, para que "contrasena" encuentre "contraseña"
   function normalizar(texto) {
     return String(texto || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
 
-  // ------------------------------------------------------------
-  // Armado de la ventana
-  // ------------------------------------------------------------
   var boton, fondo, modal, buscador, cuerpo, mensajeVacio, cerrar;
   var elementoPrevio = null;
   var overflowPrevio = '';
-  var items = []; // { detalle, seccion, texto }
-  var secciones = []; // { nodo, items }
+  var items = []; 
+  var secciones = [];
 
-  function construir() {
+  function construirBoton() {
     boton = crear('button', 'ayuda-boton');
     boton.type = 'button';
     boton.setAttribute('aria-haspopup', 'dialog');
     boton.innerHTML = '<span class="ayuda-boton__icono" aria-hidden="true">?</span><span>Ayuda</span>';
+    document.body.appendChild(boton);
+  }
 
+  function quitarVentana() {
+    if (modal) modal.remove();
+    if (fondo) fondo.remove();
+    items = [];
+    secciones = [];
+    buscador = null;
+  }
+
+  function construir() {
     fondo = crear('div', 'ayuda-fondo');
 
     modal = crear('div', 'ayuda-modal');
@@ -357,7 +398,6 @@
         detalle.appendChild(resumen);
         detalle.appendChild(respuesta);
 
-        // Solo una respuesta abierta a la vez
         detalle.addEventListener('toggle', function () {
           if (!detalle.open) return;
           items.forEach(function (it) { if (it.detalle !== detalle) it.detalle.open = false; });
@@ -380,14 +420,10 @@
     modal.appendChild(cuerpo);
     if (contenido.pie) modal.appendChild(crear('div', 'ayuda-pie', contenido.pie));
 
-    document.body.appendChild(boton);
     document.body.appendChild(fondo);
     document.body.appendChild(modal);
   }
 
-  // ------------------------------------------------------------
-  // Buscador interno
-  // ------------------------------------------------------------
   function filtrar() {
     var consulta = normalizar(buscador.value).trim();
     var hayResultados = false;
@@ -404,9 +440,6 @@
     mensajeVacio.hidden = hayResultados;
   }
 
-  // ------------------------------------------------------------
-  // Abrir / cerrar
-  // ------------------------------------------------------------
   function abrir() {
     elementoPrevio = document.activeElement;
     overflowPrevio = document.body.style.overflow;
@@ -429,21 +462,42 @@
     if (elementoPrevio && typeof elementoPrevio.focus === 'function') elementoPrevio.focus();
   }
 
-  function iniciar() {
-    construir();
-    boton.addEventListener('click', abrir);
+  function enlazarVentana() {
     cerrar.addEventListener('click', cerrarAyuda);
     fondo.addEventListener('click', cerrarAyuda);
     if (buscador) buscador.addEventListener('input', filtrar);
 
-    // Los enlaces del pie (por ejemplo "ir a Contacto") cierran la ventana antes de saltar
     modal.addEventListener('click', function (ev) {
       if (ev.target.closest && ev.target.closest('[data-ayuda-cerrar]')) cerrarAyuda();
     });
+  }
+
+  function iniciar() {
+    construirBoton();
+    construir();
+    enlazarVentana();
+    boton.addEventListener('click', abrir);
 
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') cerrarAyuda();
     });
+
+    if (pagina === 'admin') {
+      var tablero = document.getElementById('seccionDashboard');
+      var sincronizar = function () {
+        var dentro = !!tablero && tablero.style.display !== 'none';
+        var clave = dentro ? 'admin' : 'adminLogin';
+        if (clave === claveContenido) return;
+        cerrarAyuda();
+        quitarVentana();
+        claveContenido = clave;
+        contenido = CONTENIDOS[clave];
+        construir();
+        enlazarVentana();
+      };
+      if (tablero) new MutationObserver(sincronizar).observe(tablero, { attributes: true, attributeFilter: ['style'] });
+      sincronizar();
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);

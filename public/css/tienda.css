@@ -119,6 +119,7 @@
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: 50%;
+  border: 2px solid #d6c4a0; 
   margin: 0 auto;
   align-self: center;
   justify-self: center;
@@ -542,7 +543,6 @@
   object-fit: contain; margin: 0 auto; border-radius: 12px;
 }
 
-/* ===== Filtro por sección y botón "Ver más" del catálogo ===== */
 .chips-seccion { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .chip-seccion {
   padding: 8px 18px;

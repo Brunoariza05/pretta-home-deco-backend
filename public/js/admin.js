@@ -1,25 +1,17 @@
-// ============================================================
-// CONFIGURACIÓN Y ESTADO GENERAL
-// ============================================================
 const CONFIG = { API_URL: (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:3000' : '') + '/api' };
-const UMBRAL_STOCK_BAJO = 5; // de 1 a 5 unidades se considera "por agotarse"
+const UMBRAL_STOCK_BAJO = 5; 
 
-let token = localStorage.getItem('pretta_token') || null;
+let token = localStorage.getItem('pretta_token') || sessionStorage.getItem('pretta_token') || null;
 let productosCache = [];
 let ventasCache = [];
 let idVentaEditando = null;
 let datosCache = null;
-let productoEditandoId = null; // producto abierto en el modal (null = producto nuevo)
+let productoEditandoId = null; 
 const MAX_IMAGENES_PRODUCTO = 5;
-// secciones: el valor guardado en la base -> el nombre que se muestra
 const SECCIONES = { Cocina: 'Cocina', Baño: 'Baño', Habitacion: 'Habitación', Living: 'Living' };
 const normSeccion = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-// devuelve el valor oficial de una sección aunque venga con otras mayúsculas o sin tilde ('' si no existe)
 const claveSeccion = (valor) => Object.keys(SECCIONES).find((k) => normSeccion(k) === normSeccion(valor)) || '';
 
-// ============================================================
-// AYUDANTES: modales, fetch autenticado y avisos
-// ============================================================
 function toggleModal(idModal, idFondo, mostrar) {
   document.getElementById(idModal)?.classList.toggle('visible', mostrar);
   document.getElementById(idFondo)?.classList.toggle('visible', mostrar);
@@ -29,8 +21,6 @@ function authHeaders() {
   return { Authorization: `Bearer ${token}` };
 }
 
-// fetch con el token puesto, que maneja sesión vencida y errores de la API en un solo lugar.
-// Ante un 401 cierra la sesión y tira un error especial '401' para no mostrar doble aviso.
 async function fetchProtegido(url, opciones = {}) {
   const res = await fetch(url, { ...opciones, headers: { ...authHeaders(), ...(opciones.headers || {}) } });
 
@@ -45,7 +35,6 @@ async function fetchProtegido(url, opciones = {}) {
   return data;
 }
 
-// tipo: 'ok' (por defecto) o 'error' (cartelito rojo, dura un poco más para poder leerlo)
 function mostrarAviso(texto, tipo = 'ok') {
   const aviso = document.querySelector('[data-aviso]');
   if (!aviso) return;
@@ -56,14 +45,10 @@ function mostrarAviso(texto, tipo = 'ok') {
   mostrarAviso._temporizador = setTimeout(() => aviso.classList.remove('visible'), tipo === 'error' ? 4200 : 2600);
 }
 
-// Reporta un error de fetchProtegido, salvo que ya se haya avisado como sesión vencida (401)
 function avisarError(err) {
   if (err.message !== '401') mostrarAviso(err.message, 'error');
 }
 
-// ============================================================
-// INICIALIZACIÓN
-// ============================================================
 document.addEventListener('DOMContentLoaded', () => {
   token ? mostrarDashboard() : mostrarLogin();
 
@@ -87,7 +72,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('fondoModalConfig')?.addEventListener('click', cerrarModalConfig);
   document.getElementById('cfgImagen')?.addEventListener('change', previsualizarImagenConfig);
 
-  // Fotos del producto: validar cantidad al elegir archivos, y check / tachito de cada miniatura
   document.getElementById('prodImagenes')?.addEventListener('change', validarCantidadImagenes);
   const contMiniaturas = document.getElementById('prodImagenesExistentes');
   contMiniaturas?.addEventListener('change', (ev) => {
@@ -133,26 +117,31 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-// ============================================================
-// AUTENTICACIÓN
-// ============================================================
+
 async function manejarLogin(ev) {
   ev.preventDefault();
   if (!validarFormulario(ev.target)) return;
   const usuario = document.getElementById('loginUsuario').value.trim();
   const password = document.getElementById('loginPassword').value.trim();
+  const recordar = document.getElementById('loginRecordar').checked;
 
   try {
     const res = await fetch(`${CONFIG.API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usuario, password }),
+      body: JSON.stringify({ usuario, password, recordar }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Credenciales inválidas');
 
     token = data.token;
-    localStorage.setItem('pretta_token', token);
+    if (recordar) {
+      localStorage.setItem('pretta_token', token);
+      sessionStorage.removeItem('pretta_token');
+    } else {
+      sessionStorage.setItem('pretta_token', token);
+      localStorage.removeItem('pretta_token');
+    }
     mostrarAviso('Bienvenida al Panel de Gestión');
     mostrarDashboard();
   } catch (err) {
@@ -163,6 +152,7 @@ async function manejarLogin(ev) {
 function cerrarSesion() {
   token = null;
   localStorage.removeItem('pretta_token');
+  sessionStorage.removeItem('pretta_token');
   mostrarLogin();
 }
 
@@ -181,9 +171,7 @@ function mostrarDashboard() {
   cargarObjetivoActual();
 }
 
-// ============================================================
-// PRODUCTOS
-// ============================================================
+
 async function cargarProductosAdmin() {
   try {
     productosCache = await fetchProtegido(`${CONFIG.API_URL}/productos/admin/todos`);
@@ -251,7 +239,6 @@ async function toggleVisibilidad(id, activar) {
   }
 }
 
-// Devuelve la foto que se ve primero en la tienda: la marcada como principal, o la primera.
 function urlImagenPrincipal(p) {
   const imgs = p.imagenes || [];
   const img = imgs.find((i) => typeof i !== 'string' && i.principal) || imgs[0];
@@ -289,8 +276,7 @@ function cerrarModalProducto() {
   renderizarMiniaturasProducto();
 }
 
-// ---- Fotos del producto: miniaturas con check (principal) y tachito (borrar) ----
-let urlsPendientes = []; // vistas previas de archivos recién elegidos (hay que liberarlas)
+let urlsPendientes = [];
 
 function productoEnModal() {
   return productosCache.find((p) => p._id === productoEditandoId) || null;
@@ -343,8 +329,6 @@ function renderizarMiniaturasProducto() {
   `;
 }
 
-// Devuelve true si las fotos guardadas + las recién elegidas no pasan el máximo.
-// Si se pasan: cartelito de error y se vacía la selección (las guardadas no se tocan).
 function validarCantidadImagenes() {
   const input = document.getElementById('prodImagenes');
   const guardadas = productoEnModal()?.imagenes?.length || 0;
@@ -365,7 +349,6 @@ function validarCantidadImagenes() {
   return ok;
 }
 
-// Cuando el servidor devuelve el producto actualizado, se reemplaza en el cache y se repinta la tabla
 function reemplazarProductoEnCache(actualizado) {
   const i = productosCache.findIndex((p) => p._id === actualizado._id);
   if (i >= 0) productosCache[i] = actualizado;
@@ -425,7 +408,6 @@ async function guardarProducto(ev) {
   const url = id ? `${CONFIG.API_URL}/productos/${id}` : `${CONFIG.API_URL}/productos`;
 
   try {
-    // Sin 'Content-Type': con FormData lo pone el navegador solo (necesita el boundary)
     await fetchProtegido(url, { method: id ? 'PUT' : 'POST', body: formData });
     mostrarAviso(id ? 'Producto actualizado' : 'Producto registrado');
     cerrarModalProducto();
@@ -446,9 +428,6 @@ async function eliminarProducto(id) {
   }
 }
 
-// ============================================================
-// VENTAS (SNAPSHOT PATTERN Y FILTROS)
-// ============================================================
 async function cargarVentasAdmin() {
   try {
     ventasCache = await fetchProtegido(`${CONFIG.API_URL}/ventas`);
@@ -461,14 +440,11 @@ async function cargarVentasAdmin() {
     if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="texto-centro">Sin ventas registradas.</td></tr>`;
   }
 }
-
-// Un solo select ("Filtro por fecha y precio") con 4 opciones excluyentes entre sí,
-// en vez de dos selects separados (uno para fecha, otro para precio).
 const COMPARADORES_ORDEN_VENTA = {
-  fecha_desc: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), // más reciente primero
-  fecha_asc: (a, b) => new Date(a.createdAt) - new Date(b.createdAt), // más antigua primero
-  total_desc: (a, b) => b.total - a.total, // mayor a menor precio
-  total_asc: (a, b) => a.total - b.total, // menor a mayor precio
+  fecha_desc: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), 
+  fecha_asc: (a, b) => new Date(a.createdAt) - new Date(b.createdAt),
+  total_desc: (a, b) => b.total - a.total, 
+  total_asc: (a, b) => a.total - b.total, 
 };
 
 function obtenerVentasFiltradas() {
@@ -481,13 +457,12 @@ function obtenerVentasFiltradas() {
   if (fDesde) ventas = ventas.filter((v) => new Date(v.createdAt) >= new Date(`${fDesde}T00:00:00`));
   if (fHasta) ventas = ventas.filter((v) => new Date(v.createdAt) <= new Date(`${fHasta}T23:59:59.999`));
 
-  // Sin nada elegido, se ordena por fecha más reciente primero (comportamiento por defecto)
   ventas.sort(COMPARADORES_ORDEN_VENTA[orden] || COMPARADORES_ORDEN_VENTA.fecha_desc);
 
   return ventas;
 }
 
-const LIMITE_VENTAS = 10; // cuántas ventas se muestran de entrada (y cuántas más suma cada "Ver más")
+const LIMITE_VENTAS = 10; 
 let ventasVisibles = LIMITE_VENTAS;
 let firmaFiltrosVentas = '';
 
@@ -503,7 +478,6 @@ function renderizarVentas() {
   const ventas = obtenerVentasFiltradas();
   actualizarResumenFiltro(ventas);
 
-  // Si cambió un filtro o el orden, se vuelve a mostrar desde las primeras 10
   const firma = ['filtroFechaDesde', 'filtroFechaHasta', 'filtroOrden'].map((id) => document.getElementById(id).value).join('|');
   if (firma !== firmaFiltrosVentas) { firmaFiltrosVentas = firma; ventasVisibles = LIMITE_VENTAS; }
   const visibles = ventas.slice(0, ventasVisibles);
@@ -571,8 +545,6 @@ function abrirModalEditarVenta(id) {
   (venta.items || []).forEach((item) => {
     const prodId = item.producto?._id || item.producto;
     const precioGuardado = item.precioUnitario !== undefined ? item.precioUnitario : (item.precio || 0);
-    // Se pasa también el nombre histórico: si el producto ya fue eliminado, es la única
-    // forma de mostrar y conservar esa línea (ver agregarLineaVentaConValores).
     agregarLineaVentaConValores(prodId, item.cantidad, precioGuardado, item.nombre);
   });
 
@@ -587,11 +559,6 @@ function cerrarModalVenta() {
 function agregarLineaVenta() {
   agregarLineaVentaConValores('', 1, null);
 }
-
-// Arma una línea del formulario de venta.
-// Si idSeleccionado corresponde a un producto que ya NO existe en productosCache (fue
-// eliminado), la línea se muestra de solo lectura con su nombre/precio históricos: se puede
-// cambiar la cantidad o quitarla, pero no reasignarle otro producto (ese dato ya no existe).
 function agregarLineaVentaConValores(idSeleccionado = '', cantidad = 1, precioHistorico = null, nombreHistorico = null) {
   const cont = document.getElementById('lineasVentaContenedor');
   const productoExiste = !idSeleccionado || productosCache.some((p) => p._id === idSeleccionado);
@@ -674,9 +641,6 @@ function recalcularTotalVentaModal() {
   document.getElementById('totalVentaModal').textContent = `$${total.toLocaleString('es-AR')}`;
 }
 
-// Lee las líneas del formulario y arma el array "items" que espera el backend.
-// Se manda también "nombre": es lo que permite conservar el dato histórico si el
-// producto de la línea ya fue eliminado (ver routes/ventas.js → procesarItem).
 function leerItemsFormularioVenta() {
   const items = [];
   document.querySelectorAll('.linea-venta-item').forEach((linea) => {
@@ -717,9 +681,6 @@ async function guardarVenta(ev) {
   }
 }
 
-// ============================================================
-// CAMBIAR CONTRASEÑA
-// ============================================================
 function abrirModalPass() {
   document.getElementById('formCambiarPass').reset();
   toggleModal('modalPass', 'fondoModalPass', true);
@@ -747,10 +708,6 @@ async function cambiarPassword(ev) {
     avisarError(err);
   }
 }
-
-// ============================================================
-// EXPORTACIÓN A PDF
-// ============================================================
 function exportarPDFVentas() {
   const ventas = obtenerVentasFiltradas();
   if (!ventas.length) {
@@ -797,10 +754,7 @@ function exportarPDFVentas() {
   doc.save(`reporte-ventas-pretta-${Date.now()}.pdf`);
 }
 
-// ============================================================
-// PÁGINA PRINCIPAL (tabla "datos": título, subtítulo, imágenes, mensajes, redes y WhatsApp)
-// ============================================================
-let imagenConfigSeleccionada = null; // archivo elegido ahora (null = no se toca la imagen actual)
+let imagenConfigSeleccionada = null; 
 
 async function cargarConfiguracionAdmin() {
   try {
@@ -838,8 +792,6 @@ function cerrarModalConfig() {
   toggleModal('modalConfig', 'fondoModalConfig', false);
 }
 
-// Agrega una fila de mensaje (título + texto + botón de quitar). Sin límite: se pueden
-// seguir agregando, y en la home se acomodan con scroll horizontal si no entran todos.
 function agregarMensajeConfig(titulo = '', texto = '') {
   const cont = document.getElementById('mensajesConfigContenedor');
   const div = document.createElement('div');
@@ -872,8 +824,6 @@ function leerMensajesConfig() {
   }));
 }
 
-// Si se elige un archivo, se previsualiza ese (todavía no se subió y va a REEMPLAZAR a la actual).
-// Si no se tocó el input, se ve la imagen que ya está guardada.
 function previsualizarImagenConfig(ev) {
   imagenConfigSeleccionada = ev.target.files[0] || null;
   if (!imagenConfigSeleccionada) {
@@ -911,7 +861,6 @@ async function guardarConfiguracion(ev) {
   formData.append('facebookUrl', document.getElementById('cfgFacebook').value);
   formData.append('mensajes', JSON.stringify(mensajes));
 
-  // Si no se eligió ninguna imagen nueva, no se manda nada y el backend conserva la actual
   if (imagenConfigSeleccionada) formData.append('imagen', imagenConfigSeleccionada);
 
   try {
@@ -924,10 +873,6 @@ async function guardarConfiguracion(ev) {
   }
 }
 
-
-// ============================================================
-// NAVEGACIÓN ENTRE PANTALLAS (Resumen · Productos · Ventas)
-// ============================================================
 function mostrarVista(nombre) {
   if (!['resumen', 'productos', 'ventas', 'ajustes'].includes(nombre)) nombre = 'resumen';
   document.querySelectorAll('.vista-admin').forEach((sec) => { sec.hidden = sec.dataset.vista !== nombre; });
@@ -936,9 +881,6 @@ function mostrarVista(nombre) {
   window.scrollTo({ top: 0 });
 }
 
-// ============================================================
-// RESUMEN: facturación, stock para atender y más vendidos
-// ============================================================
 let periodoTop = '30';
 
 const dinero = (n) => `$${(n || 0).toLocaleString('es-AR')}`;
@@ -993,7 +935,6 @@ function renderizarResumen() {
     poner(`kpi${nombre}Cant`, `${f.cantidad} venta${f.cantidad === 1 ? '' : 's'}`);
   });
 
-  // Stock para atender: agotados primero, después los que se están por agotar
   const agotados = productosCache.filter((p) => p.stock === 0);
   const porAgotarse = productosCache.filter((p) => p.stock > 0 && p.stock <= UMBRAL_STOCK_BAJO).sort((a, b) => a.stock - b.stock);
   const contStock = document.getElementById('listaStock');
@@ -1010,7 +951,6 @@ function renderizarResumen() {
         + (filas.length > MAX ? `<button type="button" class="btn-enlace-admin" data-ir-vista="productos">Ver ${filas.length - MAX} más en Productos →</button>` : '');
   }
 
-  // Más vendidos
   document.querySelectorAll('#chipsTop [data-top]').forEach((b) => b.classList.toggle('activo', b.dataset.top === periodoTop));
   const ranking = rankingProductos(periodoTop);
   const contTop = document.getElementById('listaTop');
@@ -1029,9 +969,6 @@ function renderizarResumen() {
   }
 }
 
-// ============================================================
-// FILTROS DE VENTAS: atajos de fecha, resumen y limpiar
-// ============================================================
 const fechaLocalISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function marcarChipRango(rango) {
@@ -1066,14 +1003,10 @@ function actualizarResumenFiltro(ventas) {
     : `${ventas.length} venta${ventas.length === 1 ? '' : 's'} · Total ${dinero(total)}`;
 }
 
-// Código fijo de la venta (sale del número guardado en la base, no de la posición en la lista)
 function codigoVenta(v) {
   return v.numero ? `V-${String(v.numero).padStart(4, '0')}` : `V-${String(v._id).slice(-4).toUpperCase()}`;
 }
 
-// ============================================================
-// VALIDACIÓN DE FORMULARIOS (avisos claros, campo por campo)
-// ============================================================
 function etiquetaDe(campo) {
   const l = campo.id ? document.querySelector(`label[for="${campo.id}"]`) : null;
   return (l ? l.textContent : campo.placeholder || 'Campo').replace('*', '').replace(':', '').trim();
@@ -1091,7 +1024,6 @@ function marcarErrorCampo(campo, mensaje) {
   campo.insertAdjacentHTML('afterend', `<small class="msg-campo-error">${mensaje}</small>`);
 }
 
-// Devuelve true si todo está bien. Si falta algo: marca cada campo, enfoca el primero y avisa cuáles faltan.
 function validarFormulario(form) {
   form.querySelectorAll('.campo-error').forEach(limpiarErrorCampo);
   const faltan = [];
@@ -1117,10 +1049,6 @@ function validarFormulario(form) {
   return true;
 }
 
-
-// ============================================================
-// CAMPANITA: avisa cuando un producto queda con 1 unidad o sin stock
-// ============================================================
 function renderizarNotificaciones() {
   const contador = document.getElementById('campanaContador');
   const lista = document.getElementById('listaNotificaciones');
@@ -1174,9 +1102,6 @@ function configurarCampanita() {
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cerrarPanelNotificaciones(); });
 }
 
-// ============================================================
-// GRÁFICOS DE BARRAS POR AÑO (productos vendidos y valor de las ventas, mes a mes)
-// ============================================================
 const MESES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ANIO_INICIAL_REPORTES = 2000;
@@ -1226,9 +1151,6 @@ function renderizarReportesAnuales() {
   renderizarComparacion();
 }
 
-// ============================================================
-// OBJETIVO DEL MES (productos a vender) + comparación con el mes anterior
-// ============================================================
 let objetivoActual = null;
 
 function periodoActual() {
@@ -1236,7 +1158,6 @@ function periodoActual() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-// Productos vendidos en un mes (hastaDia: solo cuenta hasta ese día del mes)
 function unidadesDelMes(anio, mes0, hastaDia = 31) {
   return ventasCache.reduce((acc, v) => {
     const f = new Date(v.createdAt);
@@ -1245,7 +1166,6 @@ function unidadesDelMes(anio, mes0, hastaDia = 31) {
   }, 0);
 }
 
-// Compara este mes contra el mes anterior en el MISMO período (ej: 1 al 12 de este mes vs 1 al 12 del anterior)
 function comparacionConMesAnterior() {
   const hoy = new Date();
   const dia = hoy.getDate();
@@ -1340,10 +1260,6 @@ function configurarObjetivoYReportes() {
   configurarTooltipGraficos();
 }
 
-
-// ============================================================
-// COMPARAR AÑOS (uno arriba y el otro abajo): productos vendidos y dinero ganado
-// ============================================================
 function graficoEspejoHTML(valoresA, valoresB, etiqueta, formatoCompleto, anioA, anioB) {
   const max = Math.max(...valoresA, ...valoresB, 0);
   const alto = (v) => (v > 0 ? Math.max(2, Math.round((v / max) * 100)) : 0);

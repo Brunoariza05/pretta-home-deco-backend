@@ -8,7 +8,6 @@ const CONFIG = {
 const CLAVE_CARRITO = 'pretta_carrito';
 let productosCargados = [];
 
-// catálogo: se muestran de a 3 filas y el botón "Ver más" suma 3 filas más
 const FILAS_POR_TANDA = 3;
 let filasVisibles = FILAS_POR_TANDA;
 let seccionActiva = '';
@@ -18,7 +17,6 @@ let columnasActuales = 0;
 const CLAVE_CACHE_CATALOGO = 'pretta_cache_catalogo';
 const CLAVE_CACHE_DATOS = 'pretta_cache_datos';
 
-// optimiza la url de la imagen de cloudinary para acelerar la carga en la tienda
 function optimizarImagen(url, ancho = 800) {
   if (typeof url !== 'string' || !url.includes('res.cloudinary.com') || !url.includes('/upload/')) return url;
   const despues = url.split('/upload/')[1] || '';
@@ -33,7 +31,6 @@ function guardarCache(clave, datos) {
   try { localStorage.setItem(clave, JSON.stringify(datos)); } catch {  }
 }
 
-// realiza una petición http para obtener datos en formato json con reintentos automáticos
 async function pedirJSON(ruta, intentos = 3) {
   let ultimoError;
   for (let i = 1; i <= intentos; i++) {
@@ -53,7 +50,6 @@ async function pedirJSON(ruta, intentos = 3) {
   throw ultimoError;
 }
 
-// obtiene los productos guardados en el carrito desde el almacenamiento local
 function obtenerCarrito() {
   try {
     const datos = JSON.parse(localStorage.getItem(CLAVE_CARRITO));
@@ -63,14 +59,12 @@ function obtenerCarrito() {
   }
 }
 
-// guarda los ítems del carrito en el almacenamiento local y actualiza la vista
 function guardarCarrito(items) {
   localStorage.setItem(CLAVE_CARRITO, JSON.stringify(items));
   actualizarContador();
   renderizarCarrito();
 }
 
-// agrega un producto al carrito de compras validando el stock disponible
 function agregarAlCarrito(producto, cantidad = 1) {
   if (!producto || (producto.stock !== undefined && producto.stock <= 0)) {
     mostrarAviso('Producto sin stock disponible');
@@ -110,7 +104,6 @@ function agregarAlCarrito(producto, cantidad = 1) {
   mostrarAviso(`${producto.nombre} agregado al carrito`);
 }
 
-// modifica la cantidad de un producto específico dentro del carrito
 function cambiarCantidadItem(id, cantidad) {
   const items = obtenerCarrito();
   const item = items.find((i) => i.id === id);
@@ -120,28 +113,23 @@ function cambiarCantidadItem(id, cantidad) {
   guardarCarrito(items);
 }
 
-// elimina un producto del carrito de compras
 function quitarDelCarrito(id) {
   guardarCarrito(obtenerCarrito().filter((i) => i.id !== id));
 }
 
-// vacía por completo el carrito de compras
 function vaciarCarrito() {
   guardarCarrito([]);
   mostrarAviso('Carrito vaciado');
 }
 
-// calcula el precio total de todos los productos en el carrito
 function calcularTotal(items) {
   return items.reduce((suma, i) => suma + i.precio * i.cantidad, 0);
 }
 
-// formatea un número como moneda en pesos argentinos
 function formatearPrecio(numero) {
   return (numero || 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 });
 }
 
-// actualiza el contador numérico de productos en el icono del carrito
 function actualizarContador() {
   const total = obtenerCarrito().reduce((suma, i) => suma + i.cantidad, 0);
   document.querySelectorAll('[data-contador-carrito]').forEach((el) => {
@@ -150,7 +138,6 @@ function actualizarContador() {
   });
 }
 
-// dibuja los elementos del carrito en el panel lateral desplegable
 function renderizarCarrito() {
   const contenedor = document.querySelector('[data-carrito-items]');
   if (!contenedor) return;
@@ -198,21 +185,18 @@ function renderizarCarrito() {
   if (btnConfirmar) btnConfirmar.disabled = items.length === 0;
 }
 
-// abre el panel lateral del carrito de compras
 function abrirCarrito() {
   document.querySelector('[data-panel-carrito]')?.classList.add('visible');
   document.querySelector('[data-fondo-carrito]')?.classList.add('visible');
   document.body.style.overflow = 'hidden';
 }
 
-// cierra el panel lateral del carrito de compras
 function cerrarCarrito() {
   document.querySelector('[data-panel-carrito]')?.classList.remove('visible');
   document.querySelector('[data-fondo-carrito]')?.classList.remove('visible');
   document.body.style.overflow = '';
 }
 
-// muestra un aviso flotante en la tienda pública
 function mostrarAviso(texto) {
   const aviso = document.querySelector('[data-aviso]');
   if (!aviso) return;
@@ -222,7 +206,6 @@ function mostrarAviso(texto) {
   mostrarAviso._temporizador = setTimeout(() => aviso.classList.remove('visible'), 2600);
 }
 
-// genera el mensaje de pedido y abre whatsapp para finalizar la compra
 function finalizarCompraWhatsApp() {
   const items = obtenerCarrito();
   if (items.length === 0) {
@@ -247,7 +230,6 @@ function finalizarCompraWhatsApp() {
   window.open(url, '_blank', 'noopener');
 }
 
-// genera el código HTML para la tarjeta visual de un producto en la tienda
 function tarjetaProductoHtml(producto) {
   const sinStock = producto.stock <= 0;
   const imagenPrincipal = (producto.imagenes && producto.imagenes.length > 0) 
@@ -279,7 +261,6 @@ function tarjetaProductoHtml(producto) {
   `;
 }
 
-// procesa la lista de productos ordenando las imágenes para mostrar la principal primero
 function armarProductos(datos) {
   return datos.map((p) => {
     let listaImg = [];
@@ -295,7 +276,6 @@ function armarProductos(datos) {
   });
 }
 
-// carga el catálogo de productos desde la caché local o consultando al servidor
 async function cargarCatalogo() {
   const grilla = document.querySelector('[data-grilla-productos]');
   if (!grilla) return;
@@ -327,7 +307,6 @@ async function cargarCatalogo() {
   }
 }
 
-// filtra y ordena los productos del catálogo según el buscador y el criterio de precio
 function aplicarFiltrosCatalogo() {
   const texto = (document.querySelector('[data-buscador]')?.value || '').trim().toLowerCase();
   const orden = document.querySelector('[data-orden-precio]')?.value || '';
@@ -341,7 +320,6 @@ function aplicarFiltrosCatalogo() {
   renderizarGrilla(lista);
 }
 
-// dibuja la grilla de productos en la página principal
 function renderizarGrilla(productos) {
   const grilla = document.querySelector('[data-grilla-productos]');
   if (!grilla) return;
@@ -355,31 +333,26 @@ function renderizarGrilla(productos) {
     return;
   }
 
-  // cuántas columnas entran hoy en la grilla (cambia según el ancho de pantalla)
   columnasActuales = columnasDeLaGrilla(grilla);
   const maximo = columnasActuales * filasVisibles;
   grilla.innerHTML = productos.slice(0, maximo).map(tarjetaProductoHtml).join('');
   if (contenedorVerMas) contenedorVerMas.hidden = productos.length <= maximo;
 }
 
-// compara secciones sin importar mayúsculas ni tildes ("Habitacion" = "habitación")
 function normalizarSeccion(texto) {
   return String(texto || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-// cuenta las columnas reales de la grilla de productos
 function columnasDeLaGrilla(grilla) {
   const columnas = getComputedStyle(grilla).gridTemplateColumns.split(' ').filter(Boolean).length;
   return Math.max(1, columnas);
 }
 
-// vuelve a las primeras 3 filas y aplica los filtros (buscador, orden o sección)
 function reiniciarCatalogo() {
   filasVisibles = FILAS_POR_TANDA;
   aplicarFiltrosCatalogo();
 }
 
-// abre el modal con el detalle completo de un producto seleccionado
 function abrirModalProducto(producto) {
   const modal = document.querySelector('[data-modal-detalle]');
   const fondo = document.querySelector('[data-fondo-modal]');
@@ -441,14 +414,12 @@ function abrirModalProducto(producto) {
   document.body.style.overflow = 'hidden';
 }
 
-// cierra el modal de detalle del producto
 function cerrarModalProducto() {
   document.querySelector('[data-modal-detalle]')?.classList.remove('visible');
   document.querySelector('[data-fondo-modal]')?.classList.remove('visible');
   document.body.style.overflow = '';
 }
 
-// carga los datos de configuración del sitio (títulos, mensajes, redes) desde la caché o el servidor
 async function cargarDatosSitio() {
   const aplicar = (datos) => {
     if (datos.whatsappNumero) CONFIG.WHATSAPP_NUMERO = datos.whatsappNumero;
@@ -471,7 +442,6 @@ async function cargarDatosSitio() {
   }
 }
 
-// actualiza la sección principal (hero) de la página con los textos e imágenes configurados
 function pintarHero(datos) {
   if (datos.titulo) {
     const h1 = document.querySelector('[data-hero-titulo]');
@@ -516,7 +486,6 @@ function pintarHero(datos) {
   }
 }
 
-// inicializa los eventos y componentes al cargar la página principal de la tienda
 document.addEventListener('DOMContentLoaded', () => {
   cargarDatosSitio().then(() => {
     const linkWa = `https://wa.me/${CONFIG.WHATSAPP_NUMERO}?text=${encodeURIComponent('Hola! Quisiera realizar una consulta sobre Pretta Home Deco.')}`;
@@ -593,7 +562,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderizarGrilla(listaActual);
   });
 
-  // si gira el celular o cambia el ancho y varían las columnas, se vuelven a acomodar las 3 filas
   let temporizadorAncho;
   window.addEventListener('resize', () => {
     clearTimeout(temporizadorAncho);

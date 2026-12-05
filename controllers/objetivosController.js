@@ -2,7 +2,7 @@ const Objetivo = require('../models/Objetivo');
 
 const FORMATO_PERIODO = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// GET /api/objetivos/:periodo  → el objetivo de ese mes, o null si todavía no se fijó
+// el objetivo de ese mes, o null si todavía no se fijó
 exports.obtener = async (req, res) => {
   try {
     const { periodo } = req.params;
@@ -15,7 +15,7 @@ exports.obtener = async (req, res) => {
   }
 };
 
-// PUT /api/objetivos/:periodo  → crea o modifica el objetivo de ese mes
+// crea o modifica el objetivo de ese mes
 exports.guardar = async (req, res) => {
   try {
     const { periodo } = req.params;

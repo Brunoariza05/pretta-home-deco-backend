@@ -145,17 +145,11 @@ img { height: auto; }
   .envoltorio, .envoltorio-admin { padding-left: 16px; padding-right: 16px; }
 }
 
-/* ============================================================
-   AYUDA — botón flotante + ventana emergente con preguntas y respuestas
-   Autocontenido: no depende de base.css, tienda.css ni admin.css.
-   Paleta tomada de la tienda: salvia, marrón, arena.
-   ============================================================ */
-
 .ayuda-boton {
   position: fixed;
   right: 18px;
   bottom: 18px;
-  z-index: 800;
+  z-index: 80;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -172,6 +166,7 @@ img { height: auto; }
   box-shadow: 0 6px 18px rgba(var(--marron-oscuro-rgb), 0.25);
   transition: background 0.15s ease, transform 0.15s ease;
 }
+.ayuda-boton[hidden] { display: none; }
 .ayuda-boton:hover { background: #4d6745; transform: translateY(-1px); }
 .ayuda-boton:focus-visible { outline: 3px solid var(--marron-oscuro); outline-offset: 3px; }
 .ayuda-boton__icono {
@@ -185,7 +180,6 @@ img { height: auto; }
   font-weight: 700;
 }
 
-/* Fondo oscuro detrás de la ventana */
 .ayuda-fondo {
   position: fixed;
   inset: 0;
@@ -197,7 +191,6 @@ img { height: auto; }
 }
 .ayuda-fondo.abierto { opacity: 1; pointer-events: auto; }
 
-/* Ventana emergente */
 .ayuda-modal {
   position: fixed;
   top: 50%;
@@ -277,7 +270,6 @@ img { height: auto; }
   color: var(--salvia-oscuro);
 }
 
-/* Cada pregunta es un <details>: se abre y se cierra al tocarla */
 .ayuda-item { border-bottom: 1px solid var(--arena); }
 .ayuda-item > summary {
   display: flex;

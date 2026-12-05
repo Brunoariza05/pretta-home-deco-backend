@@ -5,7 +5,7 @@ const Usuario = require('../models/Usuario');
 // valida el usuario y la contraseña para iniciar sesión y devuelve un token de acceso jwt
 exports.login = async (req, res) => {
   try {
-    const { usuario, password } = req.body;
+    const { usuario, password, recordar } = req.body;
     const user = await Usuario.findOne({ usuario });
     if (!user || !(await user.compararPassword(password))) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
@@ -14,7 +14,7 @@ exports.login = async (req, res) => {
     const token = jwt.sign(
       { id: user._id, usuario: user.usuario, rol: user.rol },
       process.env.JWT_SECRET,
-      { expiresIn: '8h' }
+      { expiresIn: recordar === true ? '30d' : '8h' }
     );
 
     res.json({ token });
