@@ -7,9 +7,58 @@ let idVentaEditando = null;
 let datosCache = null;
 let productoEditandoId = null; 
 const MAX_IMAGENES_PRODUCTO = 5;
-const SECCIONES = { Cocina: 'Cocina', Baño: 'Baño', Habitacion: 'Habitación', Living: 'Living' };
+const SECCIONES_BASE = ['Cocina', 'Baño', 'Habitacion', 'Living'];
+const ETIQUETAS_SECCION = { Habitacion: 'Habitación' };
+const etiquetaSeccion = (s) => ETIQUETAS_SECCION[s] || s;
 const normSeccion = (s) => String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const claveSeccion = (valor) => Object.keys(SECCIONES).find((k) => normSeccion(k) === normSeccion(valor)) || '';
+
+// las 4 fijas + las que ya usan los productos cargados
+function seccionesDisponibles() {
+  const lista = [...SECCIONES_BASE];
+  const extras = productosCache.map((p) => p.seccion).filter(Boolean)
+    .filter((s) => !lista.some((x) => normSeccion(x) === normSeccion(s)));
+  return [...lista, ...[...new Set(extras)].sort((a, b) => a.localeCompare(b, 'es'))];
+}
+const claveSeccion = (valor) => seccionesDisponibles().find((k) => normSeccion(k) === normSeccion(valor)) || '';
+
+function pintarSelectSeccion(seleccionada = '') {
+  const sel = document.getElementById('prodSeccion');
+  sel.innerHTML = '<option value="" disabled>Elegí una sección</option>';
+  seccionesDisponibles().forEach((s) => {
+    const op = document.createElement('option');
+    op.value = s;
+    op.textContent = etiquetaSeccion(s);
+    sel.appendChild(op);
+  });
+  sel.value = seleccionada;
+}
+
+function cerrarCajaSeccion() {
+  document.getElementById('cajaNuevaSeccion').style.display = 'none';
+  document.getElementById('btnNuevaSeccion').style.display = '';
+  document.getElementById('nuevaSeccionInput').value = '';
+}
+
+function agregarSeccionNueva() {
+  const input = document.getElementById('nuevaSeccionInput');
+  let nombre = input.value.trim().replace(/\s+/g, ' ');
+  if (!nombre) { mostrarAviso('Escribí el nombre de la sección', 'error'); return; }
+  nombre = nombre.charAt(0).toUpperCase() + nombre.slice(1);
+
+  const sel = document.getElementById('prodSeccion');
+  const existente = [...sel.options].find((o) => o.value && normSeccion(o.value) === normSeccion(nombre));
+  if (existente) {
+    sel.value = existente.value;
+    mostrarAviso('Esa sección ya existe, la seleccioné');
+  } else {
+    const op = document.createElement('option');
+    op.value = nombre;
+    op.textContent = nombre;
+    sel.appendChild(op);
+    sel.value = nombre;
+  }
+  cerrarCajaSeccion();
+}
 
 function toggleModal(idModal, idFondo, mostrar) {
   document.getElementById(idModal)?.classList.toggle('visible', mostrar);
@@ -51,6 +100,16 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnCerrarSesion')?.addEventListener('click', cerrarSesion);
 
   document.getElementById('btnAbrirCrearProducto')?.addEventListener('click', () => abrirModalProducto());
+  document.getElementById('btnNuevaSeccion')?.addEventListener('click', () => {
+    document.getElementById('cajaNuevaSeccion').style.display = 'flex';
+    document.getElementById('btnNuevaSeccion').style.display = 'none';
+    document.getElementById('nuevaSeccionInput').focus();
+  });
+  document.getElementById('btnGuardarSeccion')?.addEventListener('click', agregarSeccionNueva);
+  document.getElementById('btnCancelarSeccion')?.addEventListener('click', cerrarCajaSeccion);
+  document.getElementById('nuevaSeccionInput')?.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); agregarSeccionNueva(); }
+  });
   document.getElementById('btnCerrarModalProducto')?.addEventListener('click', cerrarModalProducto);
   document.getElementById('fondoModalProducto')?.addEventListener('click', cerrarModalProducto);
 
@@ -203,7 +262,7 @@ function renderizarProductos() {
       <tr data-id="${p._id}">
         <td><img src="${imgUrl}" class="img-tabla-thumb" onerror="this.src='placeholder.svg'"></td>
         <td><strong>${p.nombre}</strong></td>
-        <td>${SECCIONES[claveSeccion(p.seccion)] || '—'}</td>
+        <td>${etiquetaSeccion(p.seccion) || '—'}</td>
         <td>$${p.precio.toLocaleString('es-AR')}</td>
         <td>${p.stock} u.</td>
         <td>${estadoBadge}</td>
@@ -244,6 +303,8 @@ function urlImagenPrincipal(p) {
 
 function abrirModalProducto(prod = null) {
   document.getElementById('formProducto').reset();
+  cerrarCajaSeccion();
+  pintarSelectSeccion();
   document.getElementById('prodId').value = '';
   productoEditandoId = prod ? prod._id : null;
 

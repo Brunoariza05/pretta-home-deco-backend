@@ -283,6 +283,7 @@ async function cargarCatalogo() {
   const guardado = leerCache(CLAVE_CACHE_CATALOGO);
   if (Array.isArray(guardado) && guardado.length > 0) {
     productosCargados = armarProductos(guardado);
+    pintarChipsSeccion();  
     aplicarFiltrosCatalogo();
   }
 
@@ -290,6 +291,7 @@ async function cargarCatalogo() {
     const datos = await pedirJSON('/productos');
     guardarCache(CLAVE_CACHE_CATALOGO, datos);
     productosCargados = armarProductos(datos);
+    pintarChipsSeccion();  
     aplicarFiltrosCatalogo();
   } catch (err) {
     console.error('Error al cargar el catálogo:', err);
@@ -305,6 +307,27 @@ async function cargarCatalogo() {
       });
     }
   }
+}
+const SECCIONES_BASE = ['Cocina', 'Baño', 'Habitacion', 'Living'];
+const ETIQUETAS_SECCION = { Habitacion: 'Habitación' };
+
+function pintarChipsSeccion() {
+  const cont = document.querySelector('[data-filtros-seccion]');
+  if (!cont) return;
+  const extras = [...new Set(productosCargados.map((p) => p.seccion).filter(Boolean))]
+    .filter((s) => !SECCIONES_BASE.some((b) => normalizarSeccion(b) === normalizarSeccion(s)))
+    .sort((a, b) => a.localeCompare(b, 'es'));
+
+  cont.innerHTML = '';
+  ['', ...SECCIONES_BASE, ...extras].forEach((sec) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip-seccion' + (sec === seccionActiva ? ' activo' : '');
+    b.dataset.seccion = sec;
+    b.setAttribute('aria-pressed', String(sec === seccionActiva));
+    b.textContent = sec === '' ? 'Todos' : (ETIQUETAS_SECCION[sec] || sec);
+    cont.appendChild(b);
+  });
 }
 
 function aplicarFiltrosCatalogo() {

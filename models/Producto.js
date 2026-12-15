@@ -17,7 +17,8 @@ const productoSchema = new mongoose.Schema({
   seccion: {
     type: String,
     required: [true, 'La sección es obligatoria'],
-    enum: { values: SECCIONES, message: 'Sección inválida: elegí Cocina, Baño, Habitacion o Living' },
+    trim: true,
+    maxlength: [30, 'La sección puede tener hasta 30 caracteres'],
     index: true,
   },
   precio: { type: Number, required: true, min: 0 },

@@ -547,3 +547,6 @@ main.envoltorio-admin {
     letter-spacing: -0.03em;
   }
 }
+
+.caja-nueva-seccion { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.caja-nueva-seccion input { flex: 1; min-width: 160px; }

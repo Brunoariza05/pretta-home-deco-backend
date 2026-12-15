@@ -7,6 +7,17 @@ const MAX_IMAGENES = Producto.MAX_IMAGENES;
 const CAMPOS_EDITABLES = ['nombre', 'descripcion', 'seccion', 'precio', 'stock', 'activo'];
 const tomarCampos = body => CAMPOS_EDITABLES.reduce((acc, c) => (body[c] !== undefined ? { ...acc, [c]: body[c] } : acc), {});
 
+const normalizarTexto = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// si la sección ya existe (sin importar mayúsculas o acentos) usa esa escritura; si no, la deja con la primera letra en mayúscula
+async function resolverSeccion(valor) {
+  const limpio = String(valor || '').trim().replace(/\s+/g, ' ');
+  if (!limpio) return '';
+  const existentes = [...Producto.SECCIONES, ...(await Producto.distinct('seccion'))];
+  const igual = existentes.find((s) => normalizarTexto(s) === normalizarTexto(limpio));
+  return igual || limpio.charAt(0).toUpperCase() + limpio.slice(1);
+}
+
 function mensajeLimiteFotos(actuales) {
   const lugar = MAX_IMAGENES - actuales;
   return lugar <= 0
@@ -46,6 +57,7 @@ exports.crear = async (req, res) => {
   const imagenesSubidas = [];
   try {
     const datos = tomarCampos(req.body);
+    if (datos.seccion !== undefined) datos.seccion = await resolverSeccion(datos.seccion);
     const archivos = req.files || [];
 
     if (archivos.length > MAX_IMAGENES) return res.status(400).json({ error: `Máximo ${MAX_IMAGENES} fotos por producto` });
@@ -74,8 +86,10 @@ exports.editar = async (req, res) => {
     const prod = await Producto.findById(req.params.id);
     if (!prod) return res.status(404).json({ error: 'Producto no encontrado' });
 
-    prod.set(tomarCampos(req.body));
-
+    const campos = tomarCampos(req.body);
+    if (campos.seccion !== undefined) campos.seccion = await resolverSeccion(campos.seccion);
+    prod.set(campos);
+    
     const archivos = req.files || [];
     if (archivos.length > 0) {
       if (prod.imagenes.length + archivos.length > MAX_IMAGENES) {
