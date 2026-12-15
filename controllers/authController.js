@@ -17,8 +17,13 @@ exports.login = async (req, res) => {
       { expiresIn: recordar === true ? '30d' : '8h' }
     );
 
-    res.json({ token });
-  } catch (err) {
+    res.cookie('token', token, {
+      httpOnly: true,                                 
+      secure: process.env.NODE_ENV === 'production',  
+      sameSite: 'strict',                              
+      maxAge: recordar === true ? 30 * 24 * 60 * 60 * 1000 : undefined, 
+    });
+    res.json({ ok: true });  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
@@ -46,4 +51,9 @@ exports.cambiarPassword = async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+};
+
+exports.logout = (req, res) => {
+  res.clearCookie('token', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' });
+  res.json({ ok: true });
 };

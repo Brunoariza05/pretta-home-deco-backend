@@ -1,7 +1,6 @@
 const CONFIG = { API_URL: (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:3000' : '') + '/api' };
 const UMBRAL_STOCK_BAJO = 5; 
 
-let token = localStorage.getItem('pretta_token') || sessionStorage.getItem('pretta_token') || null;
 let productosCache = [];
 let ventasCache = [];
 let idVentaEditando = null;
@@ -17,13 +16,8 @@ function toggleModal(idModal, idFondo, mostrar) {
   document.getElementById(idFondo)?.classList.toggle('visible', mostrar);
 }
 
-function authHeaders() {
-  return { Authorization: `Bearer ${token}` };
-}
-
 async function fetchProtegido(url, opciones = {}) {
-  const res = await fetch(url, { ...opciones, headers: { ...authHeaders(), ...(opciones.headers || {}) } });
-
+  const res = await fetch(url, { ...opciones, credentials: 'same-origin' });
   if (res.status === 401) {
     mostrarAviso('Sesión expirada. Por favor, volvé a iniciar sesión.');
     cerrarSesion();
@@ -50,8 +44,9 @@ function avisarError(err) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  token ? mostrarDashboard() : mostrarLogin();
-
+  localStorage.removeItem('pretta_token');
+  sessionStorage.removeItem('pretta_token');
+  verificarSesion().then((ok) => (ok ? mostrarDashboard() : mostrarLogin()));
   document.getElementById('formLogin')?.addEventListener('submit', manejarLogin);
   document.getElementById('btnCerrarSesion')?.addEventListener('click', cerrarSesion);
 
@@ -134,14 +129,6 @@ async function manejarLogin(ev) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Credenciales inválidas');
 
-    token = data.token;
-    if (recordar) {
-      localStorage.setItem('pretta_token', token);
-      sessionStorage.removeItem('pretta_token');
-    } else {
-      sessionStorage.setItem('pretta_token', token);
-      localStorage.removeItem('pretta_token');
-    }
     mostrarAviso('Bienvenida al Panel de Gestión');
     mostrarDashboard();
   } catch (err) {
@@ -149,10 +136,19 @@ async function manejarLogin(ev) {
   }
 }
 
-function cerrarSesion() {
-  token = null;
-  localStorage.removeItem('pretta_token');
-  sessionStorage.removeItem('pretta_token');
+async function verificarSesion() {
+  try {
+    const res = await fetch(`${CONFIG.API_URL}/productos/admin/todos`, { credentials: 'same-origin' });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function cerrarSesion() {
+  try {
+    await fetch(`${CONFIG.API_URL}/auth/logout`, { method: 'POST', credentials: 'include' });
+  } catch (e) { /* si falla la red igual se vuelve al login */ }
   mostrarLogin();
 }
 

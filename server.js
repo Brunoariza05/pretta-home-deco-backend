@@ -4,6 +4,8 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const path = require('path');
 const app = express();
+const cookieParser = require('cookie-parser');
+app.use(cookieParser());
 
 // opciones de configuración para la conexión con mongodb atlas
 const OPCIONES_MONGO = {
@@ -42,7 +44,7 @@ app.get('/api/salud', (req, res) => {
 
 // middleware para gestionar políticas de caché en las peticiones de productos y datos
 app.use(['/api/productos', '/api/datos'], (req, res, next) => {
-  const publico = req.method === 'GET' && !req.headers.authorization && !req.path.startsWith('/admin');
+  const publico = req.method === 'GET' && !req.cookies?.token && !req.path.startsWith('/admin');
   res.set('Cache-Control', publico ? 'public, s-maxage=30, stale-while-revalidate=120' : 'no-store');
   const jsonOriginal = res.json.bind(res);
   res.json = (cuerpo) => {

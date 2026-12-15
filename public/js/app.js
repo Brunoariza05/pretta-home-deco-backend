@@ -308,11 +308,11 @@ async function cargarCatalogo() {
 }
 
 function aplicarFiltrosCatalogo() {
-  const texto = (document.querySelector('[data-buscador]')?.value || '').trim().toLowerCase();
+  const texto = normalizarSeccion(document.querySelector('[data-buscador]')?.value);
   const orden = document.querySelector('[data-orden-precio]')?.value || '';
-
+  
   let lista = texto
-    ? productosCargados.filter((p) => p.nombre.toLowerCase().includes(texto))
+    ? productosCargados.filter((p) => normalizarSeccion(p.nombre).includes(texto))
     : [...productosCargados];
   if (seccionActiva) lista = lista.filter((p) => normalizarSeccion(p.seccion) === normalizarSeccion(seccionActiva));
   if (orden === 'menor') lista.sort((a, b) => a.precio - b.precio);
