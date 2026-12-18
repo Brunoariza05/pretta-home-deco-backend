@@ -18,10 +18,10 @@
               `<p>Arriba tenés el menú con <strong>Inicio</strong>, <strong>Catálogo</strong> y <strong>Contacto</strong>. Al tocar uno, la página te lleva directo a esa parte.</p>
                <p>En el celular, el menú se abre con el botón <strong>☰</strong> de arriba a la derecha. También podés usar el botón <strong>Ver catálogo</strong> de la portada.</p>`],
             ['¿Cómo busco un producto?',
-              `<p>En la sección <strong>Catálogo</strong> hay una barra que dice <strong>"Buscar un producto..."</strong>. Escribí el nombre (o una parte) y la lista se filtra mientras escribís.</p>
+              `<p>En la sección <strong>Catálogo</strong> hay una barra que dice <strong>"Buscar un producto..."</strong>. Escribí el nombre (o una parte) y la lista se filtra mientras escribís. No hace falta escribir acentos ni mayúsculas: por ejemplo, <strong>"bano"</strong> encuentra "Baño".</p>
                <p>Para volver a ver todos los productos, borrá lo que escribiste.</p>`],
             ['¿Cómo filtro por sección (cocina, baño, habitación, living)?',
-              `<p>Arriba de los productos hay botones con las secciones: <strong>Todos</strong>, <strong>Cocina</strong>, <strong>Baño</strong>, <strong>Habitación</strong> y <strong>Living</strong>. Tocá uno y se muestran solo los productos de esa sección. Para volver a ver todo, tocá <strong>Todos</strong>.</p>
+              `<p>Arriba de los productos hay botones con las secciones: <strong>Todos</strong>, <strong>Cocina</strong>, <strong>Baño</strong>, <strong>Habitación</strong> y <strong>Living</strong>, más las secciones nuevas que vayamos sumando. Tocá uno y se muestran solo los productos de esa sección. Para volver a ver todo, tocá <strong>Todos</strong>.</p>
                <p>Podés combinar la sección con el buscador y con el orden por precio.</p>`],
             ['¿Cómo ordeno los productos por precio?',
               `<p>Debajo del buscador está el selector <strong>"Ordenar por"</strong>. Elegí <strong>Precio: menor a mayor</strong> o <strong>Precio: mayor a menor</strong>.</p>`],
@@ -113,7 +113,7 @@
                <ul>
                  <li><strong>Resumen:</strong> cómo viene el negocio (facturación, objetivo, stock y más vendidos).</li>
                  <li><strong>Productos:</strong> el listado para cargar, modificar, ocultar o eliminar productos.</li>
-                 <li><strong>Ventas:</strong> el listado de ventas, filtros, PDF y gráficos.</li>
+                 <li><strong>Ventas:</strong> el listado de ventas, filtros, PDF, gráficos y productos más vendidos del año.</li>
                  <li><strong>Ajustes:</strong> página principal de la tienda, contraseña y cerrar sesión.</li>
                </ul>`],
             ['¿Para qué sirve la campanita?',
@@ -145,12 +145,12 @@
             ['¿Cómo cargo un producto nuevo?',
               `<ol>
                  <li>Tocá <strong>+ Cargar Producto</strong> (está en Resumen y en Productos).</li>
-                 <li>Completá <strong>Nombre</strong>, <strong>Descripción</strong>, <strong>Sección</strong> (Cocina, Baño, Habitación o Living), <strong>Precio</strong> y <strong>Stock inicial</strong>. Los campos con <strong>*</strong> son obligatorios.</li>
+                 <li>Completá <strong>Nombre</strong>, <strong>Descripción</strong>, <strong>Sección</strong> (elegila del listado o creá una nueva con <strong>+ Agregar sección</strong>), <strong>Precio</strong> y <strong>Stock inicial</strong>. Los campos con <strong>*</strong> son obligatorios.</li>
                  <li>Si querés, agregá hasta 5 fotos.</li>
                  <li>Dejá tildado <strong>Producto visible en tienda</strong> si querés que los clientes lo vean ya.</li>
                  <li>Tocá <strong>Guardar Producto</strong>.</li>
                </ol>
-               <p class="ayuda-nota">La sección es la que usan los clientes para filtrar en la tienda: un producto sin sección no aparece al filtrar. Si falta un dato obligatorio, el panel marca en rojo qué campo completar.</p>`],
+               <p class="ayuda-nota">La sección es la que usan los clientes para filtrar en la tienda: un producto sin sección no aparece al filtrar. Para crear una sección nueva, tocá <strong>+ Agregar sección</strong> debajo del listado, escribí el nombre y tocá <strong>Agregar</strong>: se crea al guardar el producto y pasa a mostrarse también como filtro en la tienda. Si falta un dato obligatorio, el panel marca en rojo qué campo completar.</p>`],
             ['¿Cómo manejo las fotos de un producto?',
               `<p>Podés subir hasta <strong>5 fotos</strong> por producto. Al modificar un producto ves las fotos que ya tiene:</p>
                <ul>
@@ -201,6 +201,10 @@
             ['¿Cómo veo los gráficos y comparo años?',
               `<p>Al final de <strong>Ventas</strong> hay dos gráficos de barras, mes por mes: productos vendidos y valor de las ventas. Con el selector <strong>Año</strong> elegís cuál ver.</p>
                <p>Con <strong>Comparar años</strong> elegís dos años y se muestran enfrentados, uno arriba y otro abajo, para ver en cuál vendiste más.</p>`],
+            ['¿Cómo veo los productos más vendidos de un año?',
+              `<p>Debajo de los gráficos de <strong>Ventas</strong> hay un listado con los productos del año que elegiste en el selector <strong>Año</strong>, ordenados del más vendido (<strong>#1</strong>) al menos vendido, con las unidades de cada uno. Arriba del listado se indica el <strong>total vendido</strong> ese año: cantidad de productos y dinero.</p>
+               <p>Se muestran 5 productos; tocá <strong>Ver más</strong> para seguir viendo el resto.</p>
+               <p class="ayuda-nota">Solo se tienen en cuenta los productos dados de alta ese año o antes. Los que existían pero no se vendieron quedan al final, con 0 unidades.</p>`],
           ],
         },
         {

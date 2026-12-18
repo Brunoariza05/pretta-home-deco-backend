@@ -1,11 +1,11 @@
-// Carga 1000 ventas de EJEMPLO (de enero de 2026 a hoy) para ver los reportes con datos reales.
+// Carga 1000 ventas de EJEMPLO (desde 2022 hasta el 31/12/2027) para ver los reportes con datos reales.
 //
 //   node seeds/seed-ventas.js            -> SIMULACIÓN: muestra qué generaría, no escribe nada
 //   node seeds/seed-ventas.js --aplicar  -> inserta las 1000 ventas en la base
 //   node seeds/seed-ventas.js --borrar   -> borra SOLO las ventas de ejemplo (las reales no se tocan)
 //
-// Las ventas de ejemplo usan tus productos reales, y tienen más movimiento en fechas especiales
-// (Día del Padre, del Amigo, del Niño, de la Madre y Navidad). No modifican el stock.
+// Las ventas de ejemplo usan tus productos reales, respetan su fechaDeAlta y tienen más movimiento
+// en fechas especiales (Día del Padre, del Amigo, del Niño, de la Madre y Navidad). No modifican el stock.
 
 const path = require('path');
 
@@ -47,10 +47,18 @@ function elegirPonderado(pesos, azar) {
 function generarVentas({ productos, cantidad = 1000, desde, hasta, semilla = 2026 }) {
   const azar = mulberry32(semilla);
   const inicio = new Date(desde.getFullYear(), desde.getMonth(), desde.getDate());
+  const fin = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate());
+
+  // Solo productos cuya fechaDeAlta sea anterior o igual al límite "hasta"
+  const productosDisponibles = productos.filter(
+    (p) => !p.fechaDeAlta || new Date(p.fechaDeAlta) <= hasta
+  );
+  if (productosDisponibles.length === 0) {
+    throw new Error('Ningún producto tiene una fechaDeAlta anterior a la fecha límite de ventas.');
+  }
 
   // Peso de cada día: más ventas en fin de semana, negocio que va creciendo y picos antes de fechas especiales
   const dias = [];
-  const fin = new Date(hasta.getFullYear(), hasta.getMonth(), hasta.getDate());
   const totalDias = Math.round((fin - inicio) / 86400000) + 1;
   for (let i = 0; i < totalDias; i++) {
     const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
@@ -66,27 +74,56 @@ function generarVentas({ productos, cantidad = 1000, desde, hasta, semilla = 202
   }
 
   // Productos: unos se venden mucho más que otros
-  const orden = productos.map((p, i) => ({ p, k: azar(), i })).sort((a, b) => a.k - b.k).map((x) => x.p);
+  const orden = productosDisponibles
+    .map((p, i) => ({ p, k: azar(), i }))
+    .sort((a, b) => a.k - b.k)
+    .map((x) => x.p);
   const popularidad = orden.map((_, r) => 1 / Math.pow(r + 1, 0.8));
   const horas = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
   const pesoHoras = [1, 2, 3, 3, 2, 2, 2, 3, 4, 5, 5, 3, 1];
 
   const ventas = [];
   for (let n = 0; n < cantidad; n++) {
-    const { d } = dias[elegirPonderado(dias.map((x) => x.peso), azar)];
-    const hora = horas[elegirPonderado(pesoHoras, azar)];
-    // Hora de Argentina (UTC-3) guardada como fecha real
-    let fecha = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), hora + 3, Math.floor(azar() * 60), Math.floor(azar() * 60)));
-    if (fecha > hasta) fecha = new Date(hasta.getTime() - Math.floor(azar() * 3600000));
-
+    // 1. Elegimos primero los productos de la venta
     const cuantos = [1, 2, 3, 4][elegirPonderado([55, 30, 12, 3], azar)];
     const elegidos = new Set();
     while (elegidos.size < Math.min(cuantos, orden.length)) elegidos.add(elegirPonderado(popularidad, azar));
+
+    let maxFechaAlta = inicio;
     const items = [...elegidos].map((idx) => {
       const p = orden[idx];
+      if (p.fechaDeAlta) {
+        const fa = new Date(p.fechaDeAlta);
+        if (fa > maxFechaAlta) maxFechaAlta = fa;
+      }
       const cantidadItem = [1, 2, 3][elegirPonderado([70, 22, 8], azar)];
       return { producto: p._id, nombre: p.nombre, cantidad: cantidadItem, precioUnitario: p.precio };
     });
+
+    // 2. Filtramos los días válidos a partir de la fechaDeAlta más reciente del carrito
+    const diaMinimo = new Date(maxFechaAlta.getFullYear(), maxFechaAlta.getMonth(), maxFechaAlta.getDate());
+    const idxMin = Math.min(
+      dias.length - 1,
+      Math.max(0, Math.round((diaMinimo - inicio) / 86400000))
+    );
+    const diasValidos = dias.slice(idxMin);
+
+    const { d } = diasValidos[elegirPonderado(diasValidos.map((x) => x.peso), azar)];
+    const hora = horas[elegirPonderado(pesoHoras, azar)];
+
+    // Hora de Argentina (UTC-3) guardada como fecha real
+    let fecha = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), hora + 3, Math.floor(azar() * 60), Math.floor(azar() * 60)));
+
+    // Aseguramos que la fecha/hora exacta sea posterior a maxFechaAlta y no supere "hasta"
+    if (fecha <= maxFechaAlta) {
+      const margenMs = Math.max(1000, hasta.getTime() - maxFechaAlta.getTime());
+      fecha = new Date(maxFechaAlta.getTime() + Math.floor(azar() * margenMs) + 1);
+    }
+    if (fecha > hasta) {
+      const piso = Math.max(inicio.getTime(), maxFechaAlta.getTime());
+      fecha = new Date(piso + Math.floor(azar() * Math.max(0, hasta.getTime() - piso)));
+    }
+
     const total = items.reduce((acc, it) => acc + it.cantidad * it.precioUnitario, 0);
     ventas.push({ items, total, createdAt: fecha, updatedAt: fecha });
   }
@@ -111,10 +148,15 @@ async function main() {
     return mongoose.disconnect();
   }
 
-  const productos = await Producto.find({}, 'nombre precio').lean();
+  const productos = await Producto.find({}, 'nombre precio fechaDeAlta').lean();
   if (productos.length === 0) throw new Error('No hay productos cargados: cargá productos antes de generar ventas.');
 
-  const ventas = generarVentas({ productos, cantidad: 1000, desde: new Date(2022, 0, 1), hasta: new Date() });
+  const ventas = generarVentas({
+    productos,
+    cantidad: 1000,
+    desde: new Date(2022, 0, 1),
+    hasta: new Date(2027, 11, 31, 23, 59, 59, 999),
+  });
   const unidades = ventas.reduce((a, v) => a + v.items.reduce((s, i) => s + i.cantidad, 0), 0);
   const facturado = ventas.reduce((a, v) => a + v.total, 0);
   console.log(`Se generarían ${ventas.length} ventas con ${productos.length} productos, del ${ventas[0].createdAt.toLocaleDateString('es-AR')} al ${ventas.at(-1).createdAt.toLocaleDateString('es-AR')}.`);

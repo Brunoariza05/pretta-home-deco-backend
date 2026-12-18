@@ -32,6 +32,7 @@ const productoSchema = new mongoose.Schema({
     },
   },
   activo: { type: Boolean, default: true, index: true },
+  fechaDeAlta: { type: Date, default: Date.now, index: true },
 }, { timestamps: true });
 
 productoSchema.statics.MAX_IMAGENES = MAX_IMAGENES;

@@ -488,14 +488,15 @@ async function eliminarProducto(id) {
 async function cargarVentasAdmin() {
   try {
     ventasCache = await fetchProtegido(`${CONFIG.API_URL}/ventas`);
-    renderizarVentas();
-    renderizarResumen();
   } catch (err) {
     if (err.message === '401') return;
     console.error(err);
     const tbody = document.getElementById('tablaVentasBody');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="texto-centro">Sin ventas registradas.</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="texto-centro">No se pudieron cargar las ventas.</td></tr>`;
+    return;
   }
+  try { renderizarVentas(); } catch (err) { console.error('ERROR en el listado de ventas:', err); }
+  try { renderizarResumen(); } catch (err) { console.error('ERROR en el resumen:', err); }
 }
 const COMPARADORES_ORDEN_VENTA = {
   fecha_desc: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), 
@@ -1162,6 +1163,7 @@ function configurarCampanita() {
 const MESES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const ANIO_INICIAL_REPORTES = 2000;
+const ANIO_FINAL_REPORTES = 2027;
 
 const compacto = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 
@@ -1197,8 +1199,7 @@ function renderizarReportesAnuales() {
   if (!selector) return;
   const anioActual = new Date().getFullYear();
   if (selector.options.length === 0) {
-    for (let a = ANIO_INICIAL_REPORTES; a <= anioActual; a++) selector.add(new Option(String(a), String(a)));
-    selector.value = String(anioActual);
+    for (let a = ANIO_INICIAL_REPORTES; a <= ANIO_FINAL_REPORTES; a++) selector.add(new Option(String(a), String(a)));    selector.value = String(anioActual);
   }
   const anio = Number(selector.value);
   const { unidades, monto, hayVentas } = totalesPorMes(anio);
@@ -1206,8 +1207,83 @@ function renderizarReportesAnuales() {
   document.getElementById('graficoUnidades').innerHTML = graficoBarrasHTML(hayVentas ? unidades : Array(12).fill(0), String, (n) => `${n} productos`);
   document.getElementById('graficoMonto').innerHTML = graficoBarrasHTML(hayVentas ? monto : Array(12).fill(0), compacto, dinero);
   renderizarComparacion();
+  renderizarComparacion();
+  try 
+  { renderizarRankingProductos(anio); } 
+  catch (err) 
+{ console.error('ERROR en el ranking de productos:', err); }}
+
+// año en que se dio de alta el producto (si no tiene fecha, se considera de siempre)
+const anioDeAlta = (p) => {
+  const f = p && p.fechaDeAlta ? new Date(p.fechaDeAlta) : null;
+  return f && !isNaN(f) ? f.getUTCFullYear() : 0;
+};
+
+// devuelve TODOS los productos del año, ordenados del más vendido al menos vendido
+function rankingProductosDelAnio(anio) {
+  const porId = new Map(productosCache.map((p) => [String(p._id), p]));
+  const acum = new Map();
+
+  ventasCache.forEach((v) => {
+    if (new Date(v.createdAt).getFullYear() !== anio) return;
+    (v.items || []).forEach((it) => {
+      const id = String(it.producto?._id || it.producto || '');
+      const prod = porId.get(id);
+      if (prod && anioDeAlta(prod) > anio) return; // dado de alta después de ese año: no se muestra
+      const clave = id || `n:${it.nombre}`;
+      const actual = acum.get(clave) || { nombre: prod?.nombre || it.nombre || it.producto?.nombre || 'Producto', cantidad: 0 };
+      actual.cantidad += Number(it.cantidad) || 0;
+      acum.set(clave, actual);
+    });
+    return [...acum.values()].sort((a, b) => b.cantidad - a.cantidad || String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  });
+
+  // productos que ya existían ese año pero no se vendieron: quedan al final con 0
+  productosCache.forEach((p) => {
+    const id = String(p._id);
+    if (anioDeAlta(p) <= anio && !acum.has(id)) acum.set(id, { nombre: p.nombre, cantidad: 0 });
+  });
+
+  return [...acum.values()].sort((a, b) => b.cantidad - a.cantidad || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+const RANKING_POR_TANDA = 5;
+let rankingVisibles = RANKING_POR_TANDA;
+let anioRankingMostrado = null;
+
+function renderizarRankingProductos(anio) {
+  const titulo = document.getElementById('tituloRanking');
+  const total = document.getElementById('totalRanking');
+  const ol = document.getElementById('rankingLista');
+  const contador = document.getElementById('rankingContador');
+  const boton = document.getElementById('btnVerMasRanking');
+  if (!titulo || !ol) return;
+
+  // al cambiar de año se vuelve a mostrar solo los primeros 5
+  if (anio !== anioRankingMostrado) { anioRankingMostrado = anio; rankingVisibles = RANKING_POR_TANDA; }
+
+  const { unidades, monto } = totalesPorMes(anio);
+  const totU = unidades.reduce((a, b) => a + b, 0);
+  const totM = monto.reduce((a, b) => a + b, 0);
+
+  titulo.textContent = `Productos más vendidos en ${anio}`;
+  if (total) total.textContent = `Total vendido: ${totU.toLocaleString('es-AR')} producto${totU === 1 ? '' : 's'} · ${dinero(totM)}`;
+
+  const lista = rankingProductosDelAnio(anio);
+  const visibles = lista.slice(0, rankingVisibles);
+
+  ol.innerHTML = lista.length
+    ? visibles.map((r, i) => `
+      <li class="ranking-item">
+        <span class="ranking-puesto">#${i + 1}</span>
+        <span class="ranking-nombre">${escapar(r.nombre)}</span>
+        <strong class="ranking-cant">${r.cantidad} u.</strong>
+      </li>`).join('')
+    : '<li class="cmp-mensaje">No hay productos para mostrar en este año.</li>';
+
+  if (contador) contador.textContent = lista.length ? `Mostrando ${visibles.length} de ${lista.length} productos` : '';
+  if (boton) boton.hidden = visibles.length >= lista.length;
+}
 let objetivoActual = null;
 
 function periodoActual() {
@@ -1307,6 +1383,10 @@ async function guardarObjetivo(ev) {
 
 function configurarObjetivoYReportes() {
   document.getElementById('selectorAnio')?.addEventListener('change', renderizarReportesAnuales);
+  document.getElementById('btnVerMasRanking')?.addEventListener('click', () => {
+    rankingVisibles += RANKING_POR_TANDA;
+    renderizarRankingProductos(Number(document.getElementById('selectorAnio').value));
+  });
   document.getElementById('btnVerMasVentas')?.addEventListener('click', () => { ventasVisibles += LIMITE_VENTAS; renderizarVentas(); });
   configurarComparador();
   document.addEventListener('click', (ev) => { if (ev.target.closest('#btnFijarObjetivo, #btnModificarObjetivo')) abrirModalObjetivo(); });
@@ -1388,8 +1468,7 @@ function configurarComparador() {
       const actual = new Date().getFullYear();
       ['cmpAnioA', 'cmpAnioB'].forEach((id) => {
         const sel = document.getElementById(id);
-        if (sel.options.length === 0) for (let a = ANIO_INICIAL_REPORTES; a <= actual; a++) sel.add(new Option(String(a), String(a)));
-      });
+        if (sel.options.length === 0) for (let a = ANIO_INICIAL_REPORTES; a <= ANIO_FINAL_REPORTES; a++) sel.add(new Option(String(a), String(a)));      });
       const selA = document.getElementById('cmpAnioA');
       if (!selA.dataset.listo) {
         selA.value = String(actual);
