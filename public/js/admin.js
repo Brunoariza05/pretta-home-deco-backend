@@ -527,10 +527,11 @@ let firmaFiltrosVentas = '';
 function actualizarPieVentas(total, mostradas) {
   const contador = document.getElementById('contadorVentas');
   const boton = document.getElementById('btnVerMasVentas');
+  const botonMenos = document.getElementById('btnVerMenosVentas');
   if (contador) contador.textContent = total === 0 ? '' : `Mostrando ${mostradas} de ${total} venta${total === 1 ? '' : 's'}`;
   if (boton) boton.hidden = mostradas >= total;
+  if (botonMenos) botonMenos.hidden = ventasVisibles <= LIMITE_VENTAS;
 }
-
 function renderizarVentas() {
   const tbody = document.getElementById('tablaVentasBody');
   const ventas = obtenerVentasFiltradas();
@@ -952,8 +953,19 @@ function inicioDe(periodo) {
   return d;
 }
 
-function facturacionDesde(desde) {
-  const lista = ventasCache.filter((v) => new Date(v.createdAt) >= desde);
+function finDe(periodo) {
+  const d = inicioDe(periodo);
+  if (periodo === 'hoy') d.setDate(d.getDate() + 1);
+  if (periodo === 'semana') d.setDate(d.getDate() + 7);
+  if (periodo === 'mes') d.setMonth(d.getMonth() + 1);
+  return d;
+}
+
+function facturacionDesde(desde, hasta) {
+  const lista = ventasCache.filter((v) => {
+    const f = new Date(v.createdAt);
+    return f >= desde && f < hasta;
+  });
   return { monto: lista.reduce((acc, v) => acc + (v.total || 0), 0), cantidad: lista.length };
 }
 
@@ -963,7 +975,9 @@ function rankingProductos(dias) {
     const corte = new Date();
     corte.setHours(0, 0, 0, 0);
     corte.setDate(corte.getDate() - (Number(dias) - 1));
-    lista = ventasCache.filter((v) => new Date(v.createdAt) >= corte);
+    const fin = new Date();
+    fin.setHours(24, 0, 0, 0); 
+    lista = ventasCache.filter((v) => { const f = new Date(v.createdAt); return f >= corte && f < fin; });
   }
   const porNombre = {};
   lista.forEach((v) => (v.items || []).forEach((it) => {
@@ -988,8 +1002,8 @@ function renderizarResumen() {
   renderizarReportesAnuales();
   const poner = (id, texto) => { const el = document.getElementById(id); if (el) el.textContent = texto; };
   [['Hoy', 'hoy'], ['Semana', 'semana'], ['Mes', 'mes']].forEach(([nombre, periodo]) => {
-    const f = facturacionDesde(inicioDe(periodo));
-    poner(`kpi${nombre}Monto`, dinero(f.monto));
+    const f = facturacionDesde(inicioDe(periodo), finDe(periodo));
+        poner(`kpi${nombre}Monto`, dinero(f.monto));
     poner(`kpi${nombre}Cant`, `${f.cantidad} venta${f.cantidad === 1 ? '' : 's'}`);
   });
 
@@ -1283,6 +1297,8 @@ function renderizarRankingProductos(anio) {
 
   if (contador) contador.textContent = lista.length ? `Mostrando ${visibles.length} de ${lista.length} productos` : '';
   if (boton) boton.hidden = visibles.length >= lista.length;
+  const botonMenos = document.getElementById('btnVerMenosRanking');
+  if (botonMenos) botonMenos.hidden = rankingVisibles <= RANKING_POR_TANDA;
 }
 let objetivoActual = null;
 
@@ -1387,8 +1403,16 @@ function configurarObjetivoYReportes() {
     rankingVisibles += RANKING_POR_TANDA;
     renderizarRankingProductos(Number(document.getElementById('selectorAnio').value));
   });
+  document.getElementById('btnVerMenosRanking')?.addEventListener('click', () => {
+    rankingVisibles = Math.max(RANKING_POR_TANDA, rankingVisibles - RANKING_POR_TANDA);
+    renderizarRankingProductos(Number(document.getElementById('selectorAnio').value));
+  });
   document.getElementById('btnVerMasVentas')?.addEventListener('click', () => { ventasVisibles += LIMITE_VENTAS; renderizarVentas(); });
   configurarComparador();
+  document.getElementById('btnVerMenosVentas')?.addEventListener('click', () => {
+    ventasVisibles = Math.max(LIMITE_VENTAS, ventasVisibles - LIMITE_VENTAS);
+    renderizarVentas();
+  });
   document.addEventListener('click', (ev) => { if (ev.target.closest('#btnFijarObjetivo, #btnModificarObjetivo')) abrirModalObjetivo(); });
   document.getElementById('btnCerrarModalObjetivo')?.addEventListener('click', cerrarModalObjetivo);
   document.getElementById('fondoModalObjetivo')?.addEventListener('click', cerrarModalObjetivo);

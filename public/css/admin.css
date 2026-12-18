@@ -569,3 +569,9 @@ main.envoltorio-admin {
 }
 
 .ranking-total { margin: 4px 0 4px; font-weight: 600; }
+
+.ranking-botones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.ranking-botones [hidden] { display: none !important; }
+
+.ver-mas-botones { display: flex; gap: 8px; align-items: center; }
+.ver-mas-botones [hidden] { display: none !important; }
