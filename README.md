@@ -13,6 +13,10 @@ Variables de entorno (`.env`): `MONGO_URI`, `JWT_SECRET`, `CLOUDINARY_CLOUD_NAME
 ```bash
 npm start
 ```
+![Panel de Pretta](public/imagenes/pretta-panel.png)
+<p align="center">
+  <img src="public/imagenes/pretta-panel.png" alt="Panel de Pretta" width="700" />
+</p>
 
 ## Estructura
 
